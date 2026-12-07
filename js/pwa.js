@@ -1,17 +1,22 @@
-/* PWA + เมนู "อัปเดตโปรแกรม"
- * - ลงทะเบียน Service Worker (ทำงานบน https:// หรือ localhost เท่านั้น)
- * - เช็คเวอร์ชันล่าสุดจาก version.json บนเว็บ แล้วเทียบกับเวอร์ชันที่กำลังใช้ (js/version.js)
- * - เปิดไฟล์ตรง ๆ (file://) แอปยังใช้ได้ตามปกติ แต่เช็คอัปเดตออนไลน์ไม่ได้
+/* PWA + ปุ่ม "เช็คเวอร์ชัน" / "อัปเดตโปรแกรม"
+ * - เช็คเวอร์ชันล่าสุดจาก Git (GitHub repo: js/version.js บน branch main + commit ล่าสุด)
+ * - บนเว็บ (https): อัปเดตผ่าน Service Worker ให้ได้เวอร์ชันที่ deploy แล้ว
+ * - เปิดจากโฟลเดอร์ (file://): เบราว์เซอร์รัน git เองไม่ได้ → แนะนำ OPEN-KEPKROB.bat / UPDATE.bat (git pull)
  */
 (function () {
   'use strict';
+
+  var REPO = 'forwrketps01-crypto/kepkrob';
+  var BRANCH = 'main';
+  var RAW_VERSION_URL = 'https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + '/js/version.js';
+  var COMMIT_API_URL = 'https://api.github.com/repos/' + REPO + '/commits/' + BRANCH;
 
   var CURRENT = window.KEPKROB_VERSION || { version: '0.0.0', date: '', notes: [] };
   var isWeb = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   var swSupported = 'serviceWorker' in navigator && isWeb;
   var swReg = null;
-  var latestInfo = null;
   var refreshing = false;
+  var state = { git: null, deployed: null, commit: null, checkedAt: 0 };
 
   function $(id) { return document.getElementById(id); }
 
@@ -25,6 +30,61 @@
     return 0;
   }
 
+  // อ่าน js/version.js (เป็นข้อความ) โดยไม่ต้องรันโค้ดจากภายนอก
+  function parseVersionJs(text) {
+    var v = /version:\s*'([0-9]+\.[0-9]+\.[0-9]+)'/.exec(text);
+    if (!v) throw new Error('อ่านเลขเวอร์ชันจาก Git ไม่ได้');
+    var d = /date:\s*'([^']*)'/.exec(text);
+    var notes = [];
+    var block = /notes:\s*\[([\s\S]*?)\]/.exec(text);
+    if (block) {
+      var re = /'((?:\\.|[^'\\])*)'/g, m;
+      while ((m = re.exec(block[1]))) notes.push(m[1].replace(/\\(.)/g, '$1'));
+    }
+    return { version: v[1], date: d ? d[1] : '', notes: notes };
+  }
+
+  function fetchText(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    });
+  }
+
+  function fetchGitVersion() {
+    return fetchText(RAW_VERSION_URL + '?t=' + Date.now()).then(parseVersionJs);
+  }
+
+  function fetchGitCommit() {
+    return fetch(COMMIT_API_URL, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      .then(function (c) {
+        return {
+          sha: String(c.sha || '').slice(0, 7),
+          message: String((c.commit && c.commit.message) || '').split('\n')[0],
+          author: (c.commit && c.commit.author && c.commit.author.name) || (c.author && c.author.login) || '-',
+          date: (c.commit && c.commit.author && c.commit.author.date) || '',
+          url: c.html_url || ('https://github.com/' + REPO)
+        };
+      });
+  }
+
+  function fetchDeployed() {
+    if (!isWeb) return Promise.resolve(null);
+    return fetchText('./version.json?t=' + Date.now()).then(function (t) {
+      var info = JSON.parse(t);
+      return typeof info.version === 'string' ? info : null;
+    }).catch(function () { return null; });
+  }
+
+  function formatDateTime(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  // ---------- แสดงผล ----------
   function fillNotes(ul, notes) {
     ul.textContent = '';
     (notes || []).forEach(function (n) {
@@ -42,55 +102,112 @@
     el.className = 'upd-status' + (tone ? ' is-' + tone : '');
   }
 
+  function setFooter(text, tone) {
+    var el = $('updFooterState');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'upd-footer-state' + (tone ? ' is-' + tone : '');
+  }
+
   function setBadge(on) {
     var b = $('updBadge');
     if (b) b.hidden = !on;
   }
 
-  // ---------- ดึงข้อมูลเวอร์ชันล่าสุดจากเว็บ ----------
-  function fetchLatest() {
-    return fetch('./version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    }).then(function (info) {
-      if (!info || typeof info.version !== 'string') throw new Error('รูปแบบ version.json ไม่ถูกต้อง');
-      latestInfo = info;
-      return info;
-    });
+  // เวอร์ชันที่กดอัปเดตแล้วได้จริง: บนเว็บ = ที่ deploy แล้ว, ในเครื่อง = ที่อยู่ใน Git
+  function availableVersion() {
+    if (isWeb && state.deployed) return state.deployed;
+    return state.git;
   }
 
-  function renderLatest(info) {
-    var box = $('updLatestBox');
-    var btn = $('btnUpdApply');
-    if (!info) { box.hidden = true; btn.hidden = true; return; }
-    var newer = cmpVersion(info.version, CURRENT.version) > 0;
-    $('updLatestVer').textContent = 'v' + info.version + (info.date ? ' (' + info.date + ')' : '');
-    fillNotes($('updLatestNotes'), info.notes);
-    box.hidden = !newer;
-    btn.hidden = !newer;
-    setBadge(newer);
-    if (newer) setStatus('มีเวอร์ชันใหม่ v' + info.version + ' พร้อมอัปเดต', 'new');
-    else setStatus('คุณใช้เวอร์ชันล่าสุดแล้ว', 'ok');
+  function hasUpdate() {
+    var a = availableVersion();
+    return !!(a && cmpVersion(a.version, CURRENT.version) > 0);
   }
 
-  function checkNow() {
-    if (!isWeb) {
-      setStatus('กำลังเปิดจากไฟล์ในเครื่อง — เช็คอัปเดตออนไลน์ไม่ได้ ให้ใช้ UPDATE.bat เมนู 2 เพื่อดึงเวอร์ชันล่าสุด หรือเปิดผ่านเว็บไซต์', 'warn');
-      return Promise.resolve();
+  function render() {
+    var git = state.git, commit = state.commit;
+
+    var gitBox = $('updGitBox');
+    if (gitBox) {
+      gitBox.hidden = !git;
+      if (git) {
+        $('updGitVer').textContent = 'v' + git.version + (git.date ? ' (' + git.date + ')' : '');
+        $('updGitWho').textContent = commit ? commit.author + ' · ' + formatDateTime(commit.date) : '-';
+        $('updGitMsg').textContent = commit ? commit.message : '';
+        var link = $('updGitLink');
+        link.href = commit ? commit.url : 'https://github.com/' + REPO + '/commits/' + BRANCH;
+      }
     }
+
+    var newer = git && cmpVersion(git.version, CURRENT.version) > 0;
+    var upd = hasUpdate();
+    var avail = availableVersion();
+
+    var latestBox = $('updLatestBox');
+    if (latestBox) {
+      latestBox.hidden = !newer;
+      if (newer) {
+        $('updLatestVer').textContent = 'v' + git.version + (git.date ? ' (' + git.date + ')' : '');
+        fillNotes($('updLatestNotes'), git.notes);
+      }
+    }
+
+    var apply = $('btnUpdApply');
+    if (apply) { apply.hidden = !(upd && isWeb); apply.disabled = false; }
+    var local = $('updLocalBox');
+    if (local) local.hidden = !(newer && !isWeb);
+
+    setBadge(!!newer);
+
+    if (!git) return;
+    if (!newer) {
+      setStatus('คุณใช้เวอร์ชันล่าสุดแล้ว (v' + CURRENT.version + ')', 'ok');
+      setFooter('ล่าสุดแล้ว', 'ok');
+    } else if (!isWeb) {
+      setStatus('มีเวอร์ชันใหม่ v' + git.version + ' ใน Git — อัปเดตด้วยวิธีด้านล่าง', 'new');
+      setFooter('มี v' + git.version, 'new');
+    } else if (upd && cmpVersion(avail.version, git.version) >= 0) {
+      setStatus('มีเวอร์ชันใหม่ v' + git.version + ' พร้อมอัปเดต', 'new');
+      setFooter('มี v' + git.version, 'new');
+    } else {
+      setStatus('มีเวอร์ชันใหม่ v' + git.version + ' ใน Git — เว็บกำลังอัปเดต (ประมาณ 1–2 นาที) แล้วกดเช็คเวอร์ชันอีกครั้ง', 'warn');
+      setFooter('กำลังเผยแพร่ v' + git.version, 'new');
+    }
+  }
+
+  // ---------- เช็คเวอร์ชัน ----------
+  var checking = null;
+  function checkNow(quiet) {
+    if (checking) return checking;
     if (!navigator.onLine) {
-      setStatus('ไม่ได้เชื่อมต่ออินเทอร์เน็ต — ลองใหม่เมื่อออนไลน์', 'warn');
+      if (!quiet) setStatus('ไม่ได้เชื่อมต่ออินเทอร์เน็ต — ลองใหม่เมื่อออนไลน์', 'warn');
+      setFooter('ออฟไลน์');
       return Promise.resolve();
     }
-    var btn = $('btnUpdCheck');
-    btn.disabled = true;
-    setStatus('กำลังตรวจสอบ…');
-    return fetchLatest().then(renderLatest).catch(function (err) {
-      setStatus('ตรวจสอบไม่สำเร็จ (' + err.message + ')', 'warn');
-    }).then(function () { btn.disabled = false; });
+    var btns = [$('btnUpdCheck'), $('btnCheckVersion')];
+    btns.forEach(function (b) { if (b) b.disabled = true; });
+    if (!quiet) setStatus('กำลังเช็คเวอร์ชันจาก Git…');
+    setFooter('กำลังเช็ค…');
+
+    checking = Promise.all([
+      fetchGitVersion(),
+      fetchGitCommit().catch(function () { return null; }),
+      fetchDeployed()
+    ]).then(function (r) {
+      state.git = r[0]; state.commit = r[1]; state.deployed = r[2]; state.checkedAt = Date.now();
+      render();
+    }).catch(function (err) {
+      if (!quiet) setStatus('เช็คเวอร์ชันไม่สำเร็จ (' + err.message + ')', 'warn');
+      setFooter('เช็คไม่สำเร็จ');
+    }).then(function () {
+      btns.forEach(function (b) { if (b) b.disabled = false; });
+      checking = null;
+    });
+    return checking;
   }
 
-  // ---------- ติดตั้งเวอร์ชันใหม่ ----------
+  // ---------- อัปเดต (บนเว็บ) ----------
   function waitForWaiting(reg, timeoutMs) {
     return new Promise(function (resolve) {
       if (reg.waiting) return resolve(reg.waiting);
@@ -110,12 +227,9 @@
 
   function applyUpdate() {
     var btn = $('btnUpdApply');
-    btn.disabled = true;
+    if (btn) btn.disabled = true;
     setStatus('กำลังดาวน์โหลดเวอร์ชันใหม่…');
-    if (!swReg || !navigator.serviceWorker.controller) {
-      location.reload();
-      return;
-    }
+    if (!swReg || !navigator.serviceWorker.controller) { location.reload(); return; }
     swReg.update().catch(function () {}).then(function () {
       return waitForWaiting(swReg, 20000);
     }).then(function (worker) {
@@ -123,36 +237,49 @@
         setStatus('กำลังเริ่มเวอร์ชันใหม่…');
         worker.postMessage({ type: 'SKIP_WAITING' }); // controllerchange → reload
       } else {
-        // ไม่มี SW ตัวใหม่ (เช่น แก้เฉพาะไฟล์ที่ไม่ได้แคช) → โหลดหน้าใหม่ตรง ๆ
         location.reload();
       }
     });
   }
 
   // ---------- หน้าต่างเมนู ----------
-  function openUpdateModal() {
+  function openUpdateModal(autoApply) {
     var m = $('modalUpdate');
     if (!m) return;
     $('updCurVer').textContent = 'v' + CURRENT.version + (CURRENT.date ? ' (' + CURRENT.date + ')' : '');
     fillNotes($('updCurNotes'), CURRENT.notes);
     $('updMode').textContent = isWeb
-      ? (navigator.serviceWorker && navigator.serviceWorker.controller ? 'ออนไลน์ · ติดตั้งแบบออฟไลน์ได้แล้ว' : 'ออนไลน์')
-      : 'เปิดจากไฟล์ในเครื่อง (file://)';
-    renderLatest(latestInfo);
+      ? (navigator.serviceWorker && navigator.serviceWorker.controller ? 'ออนไลน์ · ใช้งานออฟไลน์ได้' : 'ออนไลน์')
+      : 'เปิดจากโฟลเดอร์ในเครื่อง';
+    render();
     m.hidden = false;
     document.body.style.overflow = 'hidden';
-    checkNow();
+    checkNow(false).then(function () {
+      if (autoApply && isWeb && hasUpdate() && cmpVersion(availableVersion().version, state.git.version) >= 0) applyUpdate();
+    });
+  }
+
+  function copyPullCommand() {
+    var btn = $('btnUpdCopyCmd');
+    var done = function () { if (btn) { btn.textContent = 'คัดลอกแล้ว'; setTimeout(function () { btn.textContent = 'คัดลอกคำสั่ง'; }, 1500); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText('git pull').then(done).catch(function () {});
+    }
   }
 
   function initMenu() {
-    var open = $('btnOpenUpdate');
-    if (open) open.addEventListener('click', openUpdateModal);
-    var chk = $('btnUpdCheck');
-    if (chk) chk.addEventListener('click', checkNow);
-    var apply = $('btnUpdApply');
-    if (apply) apply.addEventListener('click', applyUpdate);
     var ver = $('appVersionLabel');
     if (ver) ver.textContent = 'v' + CURRENT.version;
+    var chk = $('btnCheckVersion');
+    if (chk) chk.addEventListener('click', function () { openUpdateModal(false); });
+    var open = $('btnOpenUpdate');
+    if (open) open.addEventListener('click', function () { openUpdateModal(true); });
+    var chk2 = $('btnUpdCheck');
+    if (chk2) chk2.addEventListener('click', function () { checkNow(false); });
+    var apply = $('btnUpdApply');
+    if (apply) apply.addEventListener('click', applyUpdate);
+    var copy = $('btnUpdCopyCmd');
+    if (copy) copy.addEventListener('click', copyPullCommand);
   }
 
   // ---------- แถบแจ้งเตือน (เมื่อ SW ตรวจพบตัวใหม่เอง) ----------
@@ -227,12 +354,8 @@
   function boot() {
     initMenu();
     initServiceWorker();
-    // เช็คเงียบ ๆ ครั้งเดียวตอนเปิดแอป → ขึ้นจุดแจ้งเตือนที่ปุ่มเมนูถ้ามีเวอร์ชันใหม่
-    if (isWeb && navigator.onLine) {
-      fetchLatest().then(function (info) {
-        setBadge(cmpVersion(info.version, CURRENT.version) > 0);
-      }).catch(function () {});
-    }
+    // เช็คเงียบ ๆ ครั้งเดียวตอนเปิดแอป → แสดงสถานะที่แถบซ้ายล่าง + จุดแดงถ้ามีเวอร์ชันใหม่
+    checkNow(true);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

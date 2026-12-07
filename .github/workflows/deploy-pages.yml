@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # ใช้สร้าง GitHub Release แจ้งทุกคนเมื่อมีเวอร์ชันใหม่
   pages: write
   id-token: write
 
@@ -49,3 +49,20 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+      # แจ้งทุกคนว่ามีเวอร์ชันใหม่: สร้าง GitHub Release (คนที่กด Watch → Releases จะได้อีเมล)
+      # สร้างเฉพาะเมื่อเวอร์ชันนี้ยังไม่มี Release — แก้เอกสารโดยไม่เปลี่ยนเวอร์ชันจะไม่แจ้งซ้ำ
+      - name: Create release for new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          VER=$(node -p "JSON.parse(require('fs').readFileSync('_site/version.json','utf8')).version")
+          if gh release view "v$VER" >/dev/null 2>&1; then
+            echo "Release v$VER มีอยู่แล้ว — ข้าม"
+            exit 0
+          fi
+          node tools/release-notes.js _site/version.json "$SITE_URL" > release-notes.md
+          cat release-notes.md
+          SUMMARY=$(node -p "(JSON.parse(require('fs').readFileSync('_site/version.json','utf8')).notes||[''])[0]")
+          gh release create "v$VER" --target "$GITHUB_SHA" --title "v$VER — $SUMMARY" --notes-file release-notes.md --latest

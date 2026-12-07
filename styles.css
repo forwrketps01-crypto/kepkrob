@@ -1627,8 +1627,8 @@ input[type="checkbox"] {
 .upd-open-btn { position: relative; }
 .upd-badge {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: -3px;
+  right: -3px;
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -1636,7 +1636,19 @@ input[type="checkbox"] {
   box-shadow: 0 0 0 2px var(--surface);
 }
 .upd-badge[hidden] { display: none; }
-.app-version-line { margin-top: 8px; font-size: 11.5px; color: var(--text-3); text-align: center; }
+.upd-footer { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.upd-footer-ver { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); }
+.upd-footer-state { font-size: 11.5px; color: var(--text-3); text-align: right; }
+.upd-footer-state.is-new { color: var(--unpaid); font-weight: 600; }
+.upd-footer-state.is-ok { color: var(--paid); }
+.upd-footer-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.upd-footer-btns .btn { justify-content: center; border: 1px solid var(--border); background: var(--surface); }
+.upd-commit { margin-top: 6px; font-size: 12.5px; color: var(--text-2); word-break: break-word; }
+.upd-commit a { color: var(--brand); white-space: nowrap; }
+.upd-card-local { margin-top: 10px; border-color: var(--partial-border); background: var(--partial-soft); font-size: 13.5px; }
+.upd-steps { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; color: var(--text-2); }
+.upd-steps code { padding: 1px 5px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); font-size: 12px; }
+.upd-steps .btn { margin-left: 4px; padding: 2px 8px; }
 .upd-card {
   padding: 12px 14px;
   border: 1px solid var(--border);
@@ -1644,6 +1656,7 @@ input[type="checkbox"] {
   background: var(--surface-2);
 }
 .upd-card + .upd-card, .upd-status + .upd-card { margin-top: 10px; }
+.upd-card[hidden] { display: none; }
 .upd-card-new { border-color: var(--brand-border); background: var(--brand-soft); }
 .upd-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 2px 0; }
 .upd-label { color: var(--text-2); }

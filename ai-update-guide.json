@@ -1,0 +1,201 @@
+{
+  "$comment": "คู่มือสำหรับ AI (Claude Code / Codex / Cursor ฯลฯ) ที่จะแก้ไขโปรแกรม 'เก็บครบ' — อ่านไฟล์นี้ทั้งไฟล์ก่อนแก้โค้ดทุกครั้ง แล้วทำตาม before_update → while_editing → publish → verify_after_publish ตามลำดับ",
+  "guide_version": 1,
+  "project": {
+    "name": "เก็บครบ (KepKrob)",
+    "description": "โปรแกรมเช็คลิสต์คนจ่ายเงิน หารค่าใช้จ่าย สร้าง QR พร้อมเพย์ เก็บสลิป — เว็บ static (HTML/CSS/JS ล้วน) ไม่มี build step ไม่มีเซิร์ฟเวอร์ ข้อมูลผู้ใช้อยู่ในเบราว์เซอร์ของเครื่องผู้ใช้",
+    "ui_language": "th",
+    "doc_language": "th"
+  },
+  "destination": {
+    "$comment": "ส่งการแก้ไขไปที่นี่ที่เดียว — push เข้า branch main แล้ว GitHub Actions จะ deploy เว็บให้อัตโนมัติ",
+    "repo_url": "https://github.com/forwrketps01-crypto/kepkrob",
+    "git_remote": "origin",
+    "clone_url": "https://github.com/forwrketps01-crypto/kepkrob.git",
+    "branch": "main",
+    "site_url": "https://forwrketps01-crypto.github.io/kepkrob/",
+    "version_endpoint": "https://forwrketps01-crypto.github.io/kepkrob/version.json",
+    "deploy_workflow": ".github/workflows/deploy-pages.yml",
+    "deploy_workflow_name": "Deploy to GitHub Pages",
+    "push_requires": "บัญชี GitHub ที่เป็นเจ้าของ repo หรือได้รับเชิญเป็น Collaborator (ตรวจด้วย: gh auth status)"
+  },
+  "continuity": {
+    "$comment": "ทำให้งานของทุกคน (คนและ AI) ต่อกันได้ ไม่ทับกัน",
+    "single_source_of_truth": "GitHub branch main คือของจริงเสมอ — โฟลเดอร์ในเครื่องใดก็ตามอาจล้าสมัย จึงต้องทำ before_update ทุกครั้ง",
+    "record_every_change": "ทุกเวอร์ชันต้องมี notes ใน js/version.js + หัวข้อใน CHANGELOG.md + commit message ขึ้นต้น vX.Y.Z — คนถัดไป (หรือ AI ตัวถัดไป) อ่านจากตรงนี้",
+    "unfinished_work": "ถ้างานยังไม่เสร็จ ห้าม push เข้า main (จะขึ้นเว็บทันที) — ปล่อยไว้ในเครื่อง หรือถามผู้ใช้ว่าจะเปิด branch แยกไหม",
+    "update_this_guide": "ถ้าเปลี่ยนโครงสร้างไฟล์ ขั้นตอน deploy หรือกติกา ให้แก้ไฟล์ ai-update-guide.json นี้ใน commit เดียวกัน และเพิ่ม guide_version"
+  },
+  "notify_everyone": {
+    "$comment": "เมื่อ push เวอร์ชันใหม่ ทุกคนจะรู้ผ่าน 3 ช่องทางนี้อัตโนมัติ — AI ไม่ต้องส่งข้อความหาใครเอง",
+    "github_release": "workflow สร้าง GitHub Release ชื่อ vX.Y.Z พร้อม notes ให้อัตโนมัติ (เฉพาะเวอร์ชันที่ยังไม่มี Release) → ผู้ที่กด Watch → Custom → Releases ที่ repo จะได้อีเมลแจ้ง",
+    "in_app": "ผู้ใช้ที่เปิดแอปจะเห็นจุดแดงที่ปุ่ม 'อัปเดตโปรแกรม' และแถบ 'มีเวอร์ชันใหม่' พร้อม notes จาก js/version.js",
+    "changelog": "CHANGELOG.md ใน repo และหน้า Releases: https://github.com/forwrketps01-crypto/kepkrob/releases",
+    "therefore": "notes ใน js/version.js ต้องเขียนให้ผู้ใช้ทั่วไปเข้าใจ เพราะทุกคนจะเห็นข้อความนี้"
+  },
+  "before_update": {
+    "$comment": "ต้องทำครบทุกข้อก่อนเริ่มแก้ไฟล์ — ห้ามข้าม",
+    "steps": [
+      {
+        "step": 1,
+        "do": "ตรวจว่าอยู่ใน git repo ที่ถูกต้อง",
+        "command": "git remote get-url origin",
+        "expect": "https://github.com/forwrketps01-crypto/kepkrob.git (ถ้าไม่ใช่ หรือไม่ใช่ git repo ให้หยุดแล้วแจ้งผู้ใช้ — ถ้ายังไม่มีโฟลเดอร์ ให้ git clone จาก destination.clone_url)"
+      },
+      {
+        "step": 2,
+        "do": "ดึงข้อมูลล่าสุดจาก GitHub (ยังไม่แก้ไฟล์ในเครื่อง)",
+        "command": "git fetch origin --tags --prune"
+      },
+      {
+        "step": 3,
+        "do": "อ่านเวอร์ชันในเครื่องเทียบกับใน GitHub",
+        "commands": {
+          "local_version": "อ่าน js/version.js → ค่า version",
+          "remote_version": "git show origin/main:js/version.js → ค่า version",
+          "live_version": "curl -s https://forwrketps01-crypto.github.io/kepkrob/version.json → ค่า version"
+        },
+        "expect": "ถ้า remote ใหม่กว่า local = มีคนแก้ไปแล้ว ต้องทำ step 5 ก่อน · ถ้า live ต่ำกว่า remote = deploy ล่าสุดอาจล้มเหลว ให้ตรวจ gh run list ก่อน"
+      },
+      {
+        "step": 4,
+        "do": "ตรวจสถานะในเครื่อง",
+        "commands": [
+          "git status --porcelain",
+          "git rev-list --left-right --count HEAD...origin/main"
+        ],
+        "expect": "ผลลัพธ์ rev-list = '<ahead> <behind>' · ถ้ามีไฟล์ค้างแก้ที่ AI ไม่ได้ทำเอง ให้ถามผู้ใช้ก่อน ห้ามทิ้งหรือ commit แทนโดยไม่ถาม"
+      },
+      {
+        "step": 5,
+        "do": "ถ้า behind > 0 ให้ดึงของล่าสุดมารวม",
+        "command": "git pull --rebase --autostash origin main",
+        "on_conflict": "รัน git rebase --abort แล้วหยุด แจ้งผู้ใช้ว่ามีไฟล์ที่แก้ชนกัน พร้อมรายชื่อไฟล์ — ห้ามแก้ conflict เองโดยไม่ถาม"
+      },
+      {
+        "step": 6,
+        "do": "อ่านประวัติการแก้ล่าสุด เพื่อรู้ว่าคนอื่นทำอะไรไป",
+        "read": [
+          "CHANGELOG.md (3 เวอร์ชันบนสุด)"
+        ],
+        "command": "git log --oneline -10"
+      },
+      {
+        "step": 7,
+        "do": "อ่านไฟล์ที่จะแก้ทั้งไฟล์ (หรือส่วนที่เกี่ยวข้องทั้งหมด) ก่อนแก้ และอ่าน file_map ด้านล่างเพื่อรู้ว่าไฟล์ไหนทำหน้าที่อะไร"
+      }
+    ]
+  },
+  "file_map": {
+    "index.html": "โครงหน้าจอทั้งหมด, SVG icon sprite (<symbol id='i-...'>), modal ทุกตัว, CSP ใน <meta http-equiv='Content-Security-Policy'>, ลำดับ <script defer>",
+    "styles.css": "สไตล์ทั้งหมด · ใช้ตัวแปร CSS ใน :root และ [data-theme='dark'] (เช่น --brand, --surface, --text) — ห้าม hard-code สีใหม่ถ้ามีตัวแปรอยู่แล้ว",
+    "js/app.js": "ตรรกะหน้าจอทั้งหมด, event handlers, openModal/closeModal, ปุ่ม data-close ปิด modal ได้อัตโนมัติ",
+    "js/storage.js": "ชั้นข้อมูล (window.PayListStore): localStorage + IndexedDB สำหรับสลิป, ฟังก์ชันช่วย (escapeHtml, formatMoney, uid) — แก้ด้วยความระวังสูงสุด ดู rules.data_safety",
+    "js/promptpay.js": "สร้าง payload QR พร้อมเพย์ (EMVCo + CRC16)",
+    "js/qrcode.js": "ไลบรารีวาด QR code (ไม่มี dependency ภายนอก)",
+    "js/version.js": "เลขเวอร์ชันปัจจุบัน + notes (window.KEPKROB_VERSION) — แหล่งความจริงเดียวของเวอร์ชัน",
+    "js/pwa.js": "ลงทะเบียน Service Worker, แถบแจ้งเวอร์ชันใหม่, ปุ่ม 'เช็คเวอร์ชัน' / 'อัปเดตโปรแกรม' — เช็คจาก Git โดยตรง (raw.githubusercontent.com: js/version.js + api.github.com: commit ล่าสุด) และ version.json ที่ deploy แล้ว · ค่า REPO/BRANCH อยู่บนสุดของไฟล์ ถ้าย้าย repo ต้องแก้ที่นี่และใน destination",
+    "sw.js": "Service Worker: แคชไฟล์แอป (APP_SHELL) ให้ใช้ออฟไลน์ได้ · CACHE_VERSION ถูกแทนที่อัตโนมัติตอน deploy",
+    "manifest.webmanifest": "ข้อมูลติดตั้ง PWA (ชื่อ ไอคอน สี)",
+    "icons/": "ไอคอนแอป",
+    "version.json": "ไม่มีใน repo — workflow สร้างจาก js/version.js ตอน deploy ห้ามสร้าง/commit เอง",
+    "CHANGELOG.md": "ประวัติการแก้ไข (เวอร์ชันใหม่อยู่บนสุด)",
+    "UPDATE.bat / tools/update.ps1": "เมนูสำหรับคน (มี Read-Host ให้กรอก) — AI ที่รันแบบไม่โต้ตอบให้ใช้คำสั่งใน publish.commands แทน",
+    "OPEN-KEPKROB.bat": "git pull --ff-only (ถ้ามี git และเป็น repo) แล้วเปิด index.html จากโฟลเดอร์ในเครื่อง",
+    "CONTRIBUTING.md / DEPLOY.md": "คู่มือภาษาไทยสำหรับคน — ถ้าเปลี่ยนขั้นตอน ให้แก้คู่มือให้ตรงด้วย",
+    ".github/workflows/deploy-pages.yml": "deploy GitHub Pages: คัดลอกไฟล์ที่ระบุเข้า _site, สร้าง version.json, ตั้ง CACHE_VERSION, สร้าง GitHub Release แจ้งทุกคนเมื่อเวอร์ชันใหม่",
+    "ai-update-guide.json": "ไฟล์นี้ — คู่มือสำหรับ AI",
+    "CLAUDE.md / AGENTS.md": "ตัวชี้ให้ AI แต่ละเจ้าเปิดอ่านไฟล์นี้ก่อนทำงาน"
+  },
+  "rules": {
+    "data_safety": [
+      "ห้ามเปลี่ยนชื่อ key ข้อมูลที่ผู้ใช้บันทึกไว้แล้ว: localStorage 'kepkrob_state_v1', IndexedDB 'kepkrob_slips_db' / object store 'slips' — เปลี่ยนแล้วข้อมูลเดิมของผู้ใช้จะหายไปจากหน้าจอ",
+      "ถ้าต้องเปลี่ยนโครงสร้างข้อมูล: เพิ่ม SCHEMA_VERSION ใน js/storage.js และเขียนโค้ดแปลงข้อมูลเก่า (migration) ให้อ่านข้อมูล schemaVersion เดิมได้เสมอ และต้องถามผู้ใช้ก่อน",
+      "ไฟล์สำรอง JSON ที่ผู้ใช้ส่งออกไว้จากเวอร์ชันเก่า ต้องยังนำเข้าได้",
+      "ห้ามเพิ่มโค้ดที่ส่งข้อมูลผู้ใช้ออกไปนอกเครื่อง (ไม่มีเซิร์ฟเวอร์ โดยออกแบบ)"
+    ],
+    "security": [
+      "ข้อความจากผู้ใช้ที่ใส่ลง innerHTML ต้องผ่าน Store.escapeHtml() ทุกครั้ง หรือใช้ textContent",
+      "ห้ามใช้ inline <script> / onclick= / eval / new Function — CSP (script-src 'self') จะบล็อก",
+      "ถ้าต้องโหลดของจากโดเมนอื่น ต้องเพิ่มโดเมนใน CSP ของ index.html และถามผู้ใช้ก่อน",
+      "ห้าม commit secrets / token / รหัสผ่าน / ข้อมูลส่วนตัวของผู้ใช้",
+      "CSP connect-src อนุญาต api.github.com และ raw.githubusercontent.com ไว้สำหรับเช็คเวอร์ชันเท่านั้น — ห้ามใช้ส่งข้อมูลผู้ใช้"
+    ],
+    "pwa_and_deploy": [
+      "เพิ่มไฟล์ JS/CSS/รูปใหม่ที่แอปใช้ → เพิ่มใน APP_SHELL ของ sw.js และ (ถ้าอยู่นอก js/ หรือ icons/) เพิ่มในบรรทัด cp ของ .github/workflows/deploy-pages.yml",
+      "เพิ่ม <script> ใหม่ → ใช้ <script defer src='...'> ใน index.html และคงลำดับ: qrcode → promptpay → storage → app → version → pwa",
+      "ห้ามแก้ CACHE_VERSION ใน sw.js เอง (workflow ตั้งให้) · ห้าม commit version.json",
+      "ไม่มี build step / npm — ห้ามเพิ่ม bundler หรือ dependency โดยไม่ถามผู้ใช้"
+    ],
+    "code_style": [
+      "JavaScript แบบ ES5 + IIFE ('use strict') ให้เข้ากับโค้ดเดิม ใช้ var/function",
+      "ข้อความบนหน้าจอเป็นภาษาไทย",
+      "ไฟล์ข้อความเป็น UTF-8 ไม่มี BOM, ขึ้นบรรทัดแบบ LF (ยกเว้น *.bat และ *.ps1 = CRLF; tools/update.ps1 ต้องเป็น UTF-8 มี BOM)"
+    ],
+    "git": [
+      "ห้าม git push --force, ห้ามแก้ประวัติที่ push แล้ว (rebase/amend commit ที่อยู่บน origin), ห้ามลบ tag",
+      "ห้ามลบ repo, เปลี่ยน visibility, ปิด GitHub Pages หรือแก้ Settings ของ repo โดยไม่ได้รับคำสั่งชัดเจนจากผู้ใช้",
+      "commit เฉพาะไฟล์ที่เกี่ยวกับงานนี้"
+    ]
+  },
+  "while_editing": {
+    "test_locally": {
+      "command": "python -m http.server 8080 --bind 127.0.0.1",
+      "open": "http://localhost:8080/",
+      "check": [
+        "หน้าเปิดได้ ไม่มี error ใน console และไม่มีข้อความ 'Refused to ...' (CSP)",
+        "ฟีเจอร์ที่แก้ทำงานได้จริง ทั้งธีมสว่างและธีมมืด",
+        "ข้อมูลเดิมยังแสดงครบ (ถ้าแตะ js/storage.js)"
+      ],
+      "syntax_check": "node -e \"for (const f of ['js/app.js','js/storage.js','js/pwa.js','js/version.js','sw.js']) new (require('vm').Script)(require('fs').readFileSync(f,'utf8'))\""
+    }
+  },
+  "publish": {
+    "$comment": "ทำเมื่อผู้ใช้สั่งให้ส่งขึ้นออนไลน์เท่านั้น — การ push = เว็บจริงเปลี่ยนทันทีสำหรับผู้ใช้ทุกคน",
+    "version_rule": {
+      "format": "X.Y.Z (semver)",
+      "patch": "แก้บั๊ก / ปรับเล็กน้อย → Z+1",
+      "minor": "เพิ่มความสามารถใหม่ → Y+1, Z=0",
+      "major": "เปลี่ยนแปลงใหญ่ / เปลี่ยนโครงสร้างข้อมูล → X+1, Y=0, Z=0",
+      "must_be_greater_than": "เวอร์ชันใน origin/main (ถ้าไม่มากกว่า แอปของผู้ใช้จะไม่แจ้งอัปเดต)",
+      "docs_only": "ถ้าแก้เฉพาะไฟล์ที่ไม่ได้ขึ้นเว็บ (*.md, ai-update-guide.json, UPDATE.bat, tools/) ไม่ต้องเพิ่มเวอร์ชัน — workflow จะไม่สร้าง Release ซ้ำ ผู้ใช้จึงไม่ถูกแจ้งเตือนโดยไม่จำเป็น"
+    },
+    "files_to_update": {
+      "js/version.js": "แก้ version, date (YYYY-MM-DD), notes (รายการสั้น ๆ ภาษาไทยที่ผู้ใช้ทั่วไปเข้าใจ — แสดงในเมนูอัปเดตของแอป)",
+      "CHANGELOG.md": "เพิ่มหัวข้อใหม่ไว้บนสุด ใต้บรรทัด '# ประวัติการแก้ไข เก็บครบ' รูปแบบ: '## vX.Y.Z — YYYY-MM-DD (ชื่อผู้แก้)' ตามด้วย '- รายการ'"
+    },
+    "commands": [
+      "git fetch origin && git pull --rebase --autostash origin main",
+      "git add <ไฟล์ที่แก้> js/version.js CHANGELOG.md",
+      "git commit -m \"vX.Y.Z: <สรุปสั้น>\" -m \"- <รายการ 1>\" -m \"- <รายการ 2>\"",
+      "git tag -a vX.Y.Z -m vX.Y.Z",
+      "git push origin HEAD:main --follow-tags"
+    ],
+    "on_push_rejected": "มีคนส่งขึ้นไปก่อน → git pull --rebase origin main แล้วตรวจว่าเลขเวอร์ชันยังมากกว่าของ origin/main (ถ้าไม่ ให้เพิ่มเลขใหม่ + ย้าย tag ในเครื่อง) แล้ว push ใหม่",
+    "on_permission_denied": "บัญชีที่ล็อกอินไม่มีสิทธิ์ → หยุดและแจ้งผู้ใช้ให้ขอคำเชิญ Collaborator จากเจ้าของ repo"
+  },
+  "verify_after_publish": {
+    "steps": [
+      {
+        "do": "รอ workflow deploy เสร็จและต้องผ่าน",
+        "commands": [
+          "gh run list -R forwrketps01-crypto/kepkrob --limit 1",
+          "gh run watch <run-id> -R forwrketps01-crypto/kepkrob --exit-status"
+        ]
+      },
+      {
+        "do": "ตรวจว่าเว็บจริงเป็นเวอร์ชันใหม่",
+        "command": "curl -s https://forwrketps01-crypto.github.io/kepkrob/version.json",
+        "expect": "version ตรงกับที่เพิ่งส่ง (GitHub Pages อาจใช้เวลา 1–2 นาทีหลัง workflow ผ่าน)"
+      },
+      {
+        "do": "ตรวจว่า Release ถูกสร้าง (ช่องทางแจ้งทุกคน)",
+        "command": "gh release view vX.Y.Z -R forwrketps01-crypto/kepkrob",
+        "expect": "มี Release ตรงกับเวอร์ชันที่ส่ง — ถ้าไม่มี ดู log ขั้น 'Create release for new version' ใน workflow"
+      },
+      {
+        "do": "รายงานผู้ใช้: เวอร์ชันใหม่, สิ่งที่แก้, ลิงก์เว็บ, ผล deploy (ถ้าล้มเหลวให้แนบข้อความ error จาก gh run view --log-failed)"
+      }
+    ]
+  }
+}

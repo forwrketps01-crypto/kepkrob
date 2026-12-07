@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="styles.css">
 
   <!-- ===== ตั้งค่าสำหรับเปิดออนไลน์ (PWA / ความปลอดภัย) ===== -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://api.github.com https://raw.githubusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="เก็บครบ — เช็คลิสต์คนจ่ายเงิน หารค่าใช้จ่าย สร้าง QR พร้อมเพย์ และเก็บสลิป ข้อมูลเก็บในเครื่องของคุณเท่านั้น">
   <meta name="theme-color" content="#0d7a5f">
@@ -119,15 +119,27 @@
             <svg class="ic"><use href="#i-db"/></svg>
             สำรอง / ส่งออก / กู้คืน
           </button>
-          <button type="button" id="btnOpenUpdate" class="icon-btn upd-open-btn" title="อัปเดตโปรแกรม" aria-label="อัปเดตโปรแกรม">
-            <svg class="ic"><use href="#i-refresh"/></svg>
-            <span id="updBadge" class="upd-badge" hidden></span>
-          </button>
           <button type="button" id="btnOpenSettings" class="icon-btn" title="ตั้งค่าพร้อมเพย์หลัก" aria-label="ตั้งค่าพร้อมเพย์หลัก">
             <svg class="ic"><use href="#i-settings"/></svg>
           </button>
         </div>
-        <div class="app-version-line">เก็บครบ <span id="appVersionLabel"></span></div>
+        <div class="upd-footer">
+          <div class="upd-footer-ver">
+            <span>เวอร์ชัน <strong id="appVersionLabel"></strong></span>
+            <span id="updFooterState" class="upd-footer-state"></span>
+          </div>
+          <div class="upd-footer-btns">
+            <button type="button" id="btnCheckVersion" class="btn btn-ghost btn-sm">
+              <svg class="ic"><use href="#i-search"/></svg>
+              เช็คเวอร์ชัน
+            </button>
+            <button type="button" id="btnOpenUpdate" class="btn btn-ghost btn-sm upd-open-btn">
+              <svg class="ic"><use href="#i-refresh"/></svg>
+              อัปเดตโปรแกรม
+              <span id="updBadge" class="upd-badge" hidden></span>
+            </button>
+          </div>
+        </div>
       </div>
     </aside>
 
@@ -838,14 +850,27 @@
           <ul id="updCurNotes" class="upd-notes"></ul>
         </div>
         <p id="updStatus" class="upd-status" role="status" aria-live="polite"></p>
+        <div id="updGitBox" class="upd-card" hidden>
+          <div class="upd-row"><span class="upd-label">ล่าสุดใน Git</span><strong id="updGitVer"></strong></div>
+          <div class="upd-row"><span class="upd-label">แก้ล่าสุดโดย</span><span id="updGitWho"></span></div>
+          <div class="upd-commit"><span id="updGitMsg"></span> <a id="updGitLink" href="#" target="_blank" rel="noopener noreferrer">ดูใน GitHub</a></div>
+        </div>
         <div id="updLatestBox" class="upd-card upd-card-new" hidden>
           <div class="upd-row"><span class="upd-label">เวอร์ชันใหม่</span><strong id="updLatestVer"></strong></div>
           <ul id="updLatestNotes" class="upd-notes"></ul>
         </div>
+        <div id="updLocalBox" class="upd-card upd-card-local" hidden>
+          <strong>เปิดจากโฟลเดอร์ในเครื่อง — อัปเดตผ่าน Git แบบนี้</strong>
+          <ol class="upd-steps">
+            <li>ปิดหน้านี้ แล้วดับเบิลคลิก <code>OPEN-KEPKROB.bat</code> — จะดึงเวอร์ชันล่าสุดจาก Git ให้อัตโนมัติแล้วเปิดโปรแกรมใหม่</li>
+            <li>หรือดับเบิลคลิก <code>UPDATE.bat</code> แล้วเลือกเมนู <strong>2</strong></li>
+            <li>หรือพิมพ์คำสั่งในโฟลเดอร์โปรแกรม: <code>git pull</code> <button type="button" id="btnUpdCopyCmd" class="btn btn-ghost btn-sm">คัดลอกคำสั่ง</button></li>
+          </ol>
+        </div>
         <p class="hint">ข้อมูลรายการและสลิปจะไม่หายเมื่ออัปเดต (เก็บอยู่ในเบราว์เซอร์ของเครื่องนี้)</p>
       </div>
       <div class="modal-foot">
-        <button type="button" id="btnUpdCheck" class="btn btn-secondary">ตรวจสอบอัปเดต</button>
+        <button type="button" id="btnUpdCheck" class="btn btn-secondary">เช็คเวอร์ชัน</button>
         <button type="button" id="btnUpdApply" class="btn btn-primary" hidden>อัปเดตเลย</button>
       </div>
     </div>
