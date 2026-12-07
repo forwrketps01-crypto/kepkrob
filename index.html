@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เก็บครบ — โปรแกรมเช็คลิสต์คนจ่ายเงิน</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d7a5f'/%3E%3Cpath d='M18 33l10 10 19-21' stroke='%23ffffff' stroke-width='6.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- ===== ตั้งค่าสำหรับเปิดออนไลน์ (PWA / ความปลอดภัย) ===== -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="เก็บครบ — เช็คลิสต์คนจ่ายเงิน หารค่าใช้จ่าย สร้าง QR พร้อมเพย์ และเก็บสลิป ข้อมูลเก็บในเครื่องของคุณเท่านั้น">
+  <meta name="theme-color" content="#0d7a5f">
+  <meta name="color-scheme" content="light dark">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="เก็บครบ">
+</head>
+<body>
+  <!-- Inline SVG Icon Sprite (works 100% offline / file://) -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v3h-1"/><path d="M14 20h7"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-clone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/><line x1="8" y1="19" x2="16" y2="19"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 3H6a2 2 0 0 0-2 2v2h14V5a2 2 0 0 0-2-2z"/><circle cx="17" cy="14" r="1.5"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></symbol>
+    <symbol id="i-chev-l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></symbol>
+    <symbol id="i-chev-r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <!-- Mobile backdrop -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="รายการเก็บเงิน">
+      <div class="sidebar-top">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg class="ic"><use href="#i-check"/></svg>
+          </div>
+          <div class="brand-text">
+            <h1>เก็บครบ</h1>
+            <span>เช็คลิสต์คนจ่ายเงิน</span>
+          </div>
+        </div>
+        <div class="sidebar-top-actions">
+          <button type="button" id="btnThemeToggle" class="icon-btn" title="สลับโหมดมืด/สว่าง" aria-label="สลับโหมดมืด/สว่าง">
+            <svg class="ic" id="themeIcon"><use href="#i-moon"/></svg>
+          </button>
+          <button type="button" id="btnCloseSidebar" class="icon-btn mobile-only" title="ปิดเมนู" aria-label="ปิดเมนู">
+            <svg class="ic"><use href="#i-x"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Global mini summary -->
+      <div id="globalSummary" class="global-summary"></div>
+
+      <!-- Create new list -->
+      <div class="sidebar-cta">
+        <button type="button" id="btnNewList" class="btn btn-primary btn-block">
+          <svg class="ic"><use href="#i-plus"/></svg>
+          สร้างรายการ / รอบใหม่
+        </button>
+      </div>
+
+      <!-- Search lists -->
+      <div class="sidebar-search">
+        <svg class="ic search-ic"><use href="#i-search"/></svg>
+        <input type="text" id="listSearchInput" placeholder="ค้นหารายการ..." autocomplete="off">
+      </div>
+
+      <!-- Lists Container -->
+      <div class="sidebar-section-label">
+        <span>รายการทั้งหมด</span>
+        <span id="sidebarListCount" class="count-pill">0</span>
+      </div>
+      <nav id="listsNav" class="lists-nav" aria-label="รายการทั้งหมด"></nav>
+
+      <!-- Sidebar Footer -->
+      <div class="sidebar-footer">
+        <label class="toggle-inline">
+          <input type="checkbox" id="chkShowArchived">
+          <span>แสดงรายการที่เก็บถาวร (<span id="archivedCount">0</span>)</span>
+        </label>
+        <div class="sidebar-footer-btns">
+          <button type="button" id="btnOpenBackup" class="btn btn-ghost btn-sm btn-block">
+            <svg class="ic"><use href="#i-db"/></svg>
+            สำรอง / ส่งออก / กู้คืน
+          </button>
+          <button type="button" id="btnOpenUpdate" class="icon-btn upd-open-btn" title="อัปเดตโปรแกรม" aria-label="อัปเดตโปรแกรม">
+            <svg class="ic"><use href="#i-refresh"/></svg>
+            <span id="updBadge" class="upd-badge" hidden></span>
+          </button>
+          <button type="button" id="btnOpenSettings" class="icon-btn" title="ตั้งค่าพร้อมเพย์หลัก" aria-label="ตั้งค่าพร้อมเพย์หลัก">
+            <svg class="ic"><use href="#i-settings"/></svg>
+          </button>
+        </div>
+        <div class="app-version-line">เก็บครบ <span id="appVersionLabel"></span></div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="workspace-wrap">
+      <!-- Mobile sticky topbar -->
+      <header class="mobile-topbar">
+        <button type="button" id="btnOpenSidebar" class="icon-btn" aria-label="เปิดรายการทั้งหมด">
+          <svg class="ic"><use href="#i-menu"/></svg>
+        </button>
+        <div class="mobile-topbar-title" id="mobileTitle">เก็บครบ</div>
+        <div class="mobile-topbar-actions">
+          <button type="button" id="btnMobileQr" class="icon-btn" title="QR พร้อมเพย์" aria-label="QR พร้อมเพย์">
+            <svg class="ic"><use href="#i-qr"/></svg>
+          </button>
+          <button type="button" id="btnMobileSummary" class="icon-btn" title="สรุปส่ง LINE" aria-label="สรุปส่ง LINE">
+            <svg class="ic"><use href="#i-chat"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="workspace" id="workspace">
+        <!-- Demo data notice banner -->
+        <div id="demoBanner" class="demo-banner" hidden>
+          <div class="demo-banner-text">
+            <strong>ข้อมูลตัวอย่าง:</strong> มีรายการตัวอย่างให้ลองใช้งาน (จ่ายครบ, มัดจำบางส่วน, ยังไม่จ่าย) — สามารถแก้ไขต่อได้ทันที หรือล้างออกเพื่อเริ่มใหม่
+          </div>
+          <div class="demo-banner-actions">
+            <button type="button" id="btnClearDemo" class="btn btn-sm btn-outline-danger">ล้างข้อมูลตัวอย่าง</button>
+            <button type="button" id="btnDismissDemo" class="btn btn-sm btn-ghost">ซ่อนแถบนี้</button>
+          </div>
+        </div>
+
+        <!-- Empty State (when no list exists) -->
+        <section id="emptyWorkspace" class="empty-workspace" hidden>
+          <div class="empty-illustration">
+            <svg class="ic-xl"><use href="#i-wallet"/></svg>
+          </div>
+          <h2>เริ่มสร้างรายการเก็บเงินแรกของคุณ</h2>
+          <p>แยกรายการตามรอบหรือกิจกรรมได้ไม่จำกัด เช่น ทริปเที่ยว หารค่าอาหาร ค่าห้องพัก ค่าชมรม พร้อมสร้าง QR พร้อมเพย์ แนบสลิป และสรุปส่ง LINE ในคลิกเดียว</p>
+          <div class="empty-actions">
+            <button type="button" id="btnEmptyCreate" class="btn btn-primary btn-lg">
+              <svg class="ic"><use href="#i-plus"/></svg>
+              สร้างรายการแรก
+            </button>
+            <button type="button" id="btnEmptyRestore" class="btn btn-secondary btn-lg">
+              <svg class="ic"><use href="#i-upload"/></svg>
+              นำเข้าไฟล์สำรอง JSON
+            </button>
+          </div>
+        </section>
+
+        <!-- Active List Workspace -->
+        <div id="activeWorkspace" hidden>
+          <!-- Print-only header -->
+          <div class="print-meta" id="printMeta"></div>
+
+          <!-- Header -->
+          <section class="list-header">
+            <div class="list-header-info">
+              <div class="list-badges" id="listBadges"></div>
+              <h2 id="listTitle" class="list-title"></h2>
+              <p id="listDesc" class="list-desc" hidden></p>
+              <div class="list-meta-row" id="listMetaRow"></div>
+            </div>
+            <div class="list-header-actions">
+              <button type="button" id="btnListQr" class="btn btn-promptpay">
+                <svg class="ic"><use href="#i-qr"/></svg>
+                <span>QR พร้อมเพย์</span>
+              </button>
+              <button type="button" id="btnLineSummary" class="btn btn-line">
+                <svg class="ic"><use href="#i-chat"/></svg>
+                <span>สรุปส่ง LINE</span>
+              </button>
+              <button type="button" id="btnExportCsv" class="btn btn-secondary" title="ส่งออกไฟล์ CSV เปิดใน Excel">
+                <svg class="ic"><use href="#i-file"/></svg>
+                <span>CSV</span>
+              </button>
+              <button type="button" id="btnCloneList" class="btn btn-secondary" title="โคลนรายชื่อไปสร้างรอบใหม่">
+                <svg class="ic"><use href="#i-clone"/></svg>
+                <span>โคลนรอบ</span>
+              </button>
+              <button type="button" id="btnPrintList" class="icon-btn-box" title="พิมพ์ / บันทึก PDF" aria-label="พิมพ์รายงาน">
+                <svg class="ic"><use href="#i-print"/></svg>
+              </button>
+              <button type="button" id="btnEditList" class="icon-btn-box" title="แก้ไขรายการ" aria-label="แก้ไขรายการ">
+                <svg class="ic"><use href="#i-edit"/></svg>
+              </button>
+              <button type="button" id="btnArchiveList" class="icon-btn-box" title="เก็บถาวร / ยกเลิกเก็บถาวร" aria-label="เก็บถาวร">
+                <svg class="ic"><use href="#i-archive"/></svg>
+              </button>
+              <button type="button" id="btnDeleteList" class="icon-btn-box danger" title="ลบรายการนี้" aria-label="ลบรายการนี้">
+                <svg class="ic"><use href="#i-trash"/></svg>
+              </button>
+            </div>
+          </section>
+
+          <!-- Summary KPI Cards -->
+          <section class="kpi-grid" aria-label="สรุปยอดเงิน">
+            <div class="kpi-card kpi-paid">
+              <div class="kpi-label">เก็บได้แล้ว</div>
+              <div class="kpi-value tabular" id="kpiPaid">0 ฿</div>
+              <div class="kpi-sub" id="kpiPaidSub">0% ของเป้าหมาย</div>
+            </div>
+            <div class="kpi-card kpi-remaining">
+              <div class="kpi-label">ยอดค้างชำระ</div>
+              <div class="kpi-value tabular" id="kpiRemaining">0 ฿</div>
+              <div class="kpi-sub" id="kpiRemainingSub">ค้าง 0 คน</div>
+            </div>
+            <div class="kpi-card kpi-count">
+              <div class="kpi-label">จ่ายครบแล้ว</div>
+              <div class="kpi-value tabular" id="kpiCount">0 / 0 คน</div>
+              <div class="kpi-sub" id="kpiCountSub">จ่ายบางส่วน 0 คน</div>
+            </div>
+            <div class="kpi-card kpi-target">
+              <div class="kpi-label">ยอดรวมทั้งหมด</div>
+              <div class="kpi-value tabular" id="kpiTotal">0 ฿</div>
+              <div class="kpi-sub" id="kpiTotalSub">สลิปแนบ 0 รูป</div>
+            </div>
+          </section>
+
+          <!-- Dual-tone Progress Bar -->
+          <section class="progress-panel">
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="progressTrack">
+              <div class="progress-fill-paid" id="progressPaidBar"></div>
+              <div class="progress-fill-partial" id="progressPartialBar"></div>
+            </div>
+            <div class="progress-legend">
+              <span class="legend-item"><i class="dot dot-paid"></i>จ่ายครบ</span>
+              <span class="legend-item"><i class="dot dot-partial"></i>จ่ายบางส่วน / มัดจำ</span>
+              <span class="legend-item"><i class="dot dot-unpaid"></i>ยังไม่จ่าย</span>
+              <span class="legend-pct tabular" id="progressPctLabel">0%</span>
+            </div>
+          </section>
+
+          <!-- Quick Inline Add Bar -->
+          <form id="quickAddForm" class="quick-add-card" autocomplete="off">
+            <div class="quick-add-field grow">
+              <label for="quickName" class="sr-only">ชื่อผู้จ่าย</label>
+              <input type="text" id="quickName" placeholder="พิมพ์ชื่อเพื่อเพิ่มด่วน (กด Enter เพื่อเพิ่ม)..." required>
+            </div>
+            <div class="quick-add-field amt">
+              <label for="quickAmount" class="sr-only">ยอดเงิน (บาท)</label>
+              <input type="number" id="quickAmount" placeholder="ยอด (฿)" min="0" step="0.01" inputmode="decimal">
+            </div>
+            <div class="quick-add-field note">
+              <label for="quickNote" class="sr-only">หมายเหตุ</label>
+              <input type="text" id="quickNote" placeholder="หมายเหตุ (ไม่บังคับ)">
+            </div>
+            <button type="submit" class="btn btn-primary">
+              <svg class="ic"><use href="#i-plus"/></svg>
+              <span>เพิ่มคน</span>
+            </button>
+            <div class="quick-add-divider"></div>
+            <button type="button" id="btnBulkAdd" class="btn btn-secondary" title="วางรายชื่อหลายคนจาก LINE หรือ Excel">
+              <svg class="ic"><use href="#i-users"/></svg>
+              <span>เพิ่มหลายคน</span>
+            </button>
+            <button type="button" id="btnSplitBill" class="btn btn-secondary" title="หารยอดรวมเท่าๆ กัน พร้อมคำนวณ SC/VAT และปัดเศษ">
+              <svg class="ic"><use href="#i-calc"/></svg>
+              <span>หารเท่ากัน</span>
+            </button>
+          </form>
+
+          <!-- Filter & Sort Toolbar -->
+          <section class="toolbar">
+            <div class="filter-chips" id="filterChips" role="tablist" aria-label="กรองตามสถานะ">
+              <button type="button" class="chip active" data-filter="all">ทั้งหมด <span class="chip-cnt" id="cntAll">0</span></button>
+              <button type="button" class="chip chip-unpaid" data-filter="unpaid">ยังไม่จ่าย <span class="chip-cnt" id="cntUnpaid">0</span></button>
+              <button type="button" class="chip chip-partial" data-filter="partial">จ่ายบางส่วน <span class="chip-cnt" id="cntPartial">0</span></button>
+              <button type="button" class="chip chip-paid" data-filter="paid">จ่ายครบ <span class="chip-cnt" id="cntPaid">0</span></button>
+              <button type="button" class="chip chip-slip" data-filter="slip">มีสลิป <span class="chip-cnt" id="cntSlip">0</span></button>
+            </div>
+            <div class="toolbar-right">
+              <div class="search-box">
+                <svg class="ic search-ic"><use href="#i-search"/></svg>
+                <input type="text" id="memberSearchInput" placeholder="ค้นหาชื่อ / หมายเหตุ..." autocomplete="off">
+              </div>
+              <select id="memberSortSelect" class="select-sm" aria-label="เรียงลำดับรายชื่อ">
+                <option value="order">เรียง: ลำดับที่เพิ่ม</option>
+                <option value="status">เรียง: ค้างจ่ายก่อน</option>
+                <option value="remaining_desc">เรียง: ยอดค้างมากสุด</option>
+                <option value="name_asc">เรียง: ชื่อ ก-ฮ / A-Z</option>
+                <option value="paid_date_desc">เรียง: วันที่จ่ายล่าสุด</option>
+              </select>
+            </div>
+          </section>
+
+          <!-- Bulk selection action bar -->
+          <div id="bulkBar" class="bulk-bar" hidden>
+            <div class="bulk-bar-info">
+              เลือกอยู่ <strong id="bulkSelectedCount">0</strong> คน
+              <button type="button" id="btnBulkClear" class="link-btn">ยกเลิกเลือก</button>
+            </div>
+            <div class="bulk-bar-actions">
+              <button type="button" id="btnBulkMarkPaid" class="btn btn-sm btn-primary">ติ๊กจ่ายครบ</button>
+              <button type="button" id="btnBulkMarkUnpaid" class="btn btn-sm btn-secondary">รีเซ็ตยังไม่จ่าย</button>
+              <button type="button" id="btnBulkSetAmount" class="btn btn-sm btn-secondary">ตั้งยอดเท่ากัน</button>
+              <button type="button" id="btnBulkDelete" class="btn btn-sm btn-outline-danger">ลบที่เลือก</button>
+            </div>
+          </div>
+
+          <!-- Checklist Table -->
+          <section class="ledger-card">
+            <div class="table-wrap">
+              <table class="ledger-table" id="ledgerTable">
+                <thead>
+                  <tr>
+                    <th class="col-sel no-print">
+                      <input type="checkbox" id="chkSelectAll" title="เลือกทั้งหมด" aria-label="เลือกทั้งหมด">
+                    </th>
+                    <th class="col-check">เช็ค</th>
+                    <th class="col-name">ชื่อ / หมายเหตุ</th>
+                    <th class="col-num">ต้องจ่าย</th>
+                    <th class="col-num">จ่ายแล้ว / ค้าง</th>
+                    <th class="col-status">สถานะ</th>
+                    <th class="col-date">วันที่จ่าย</th>
+                    <th class="col-slip no-print">สลิป</th>
+                    <th class="col-actions no-print">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="ledgerBody"></tbody>
+              </table>
+            </div>
+            <div id="ledgerEmpty" class="ledger-empty" hidden></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Hidden quick slip file input (triggered from table rows) -->
+  <input type="file" id="quickSlipInput" accept="image/*" multiple hidden>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Create / Edit List Modal -->
+  <div class="modal-backdrop" id="modalList" hidden role="dialog" aria-modal="true" aria-labelledby="modalListTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalListTitle">สร้างรายการใหม่</h3>
+        <button type="button" class="icon-btn modal-close" data-close="modalList" aria-label="ปิด"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <form id="formList" class="modal-form">
+        <div class="modal-body">
+          <input type="hidden" id="fListId">
+          <div class="field">
+            <label for="fListTitle">ชื่อรายการ / รอบการเก็บเงิน <span class="req">*</span></label>
+            <input type="text" id="fListTitle" placeholder="เช่น ทริปพัทยา, ค่าห้อง ม.ค. 70, หารค่าชาบู" required maxlength="100">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="fListCategory">หมวดหมู่</label>
+              <select id="fListCategory"></select>
+            </div>
+            <div class="field">
+              <label for="fListDefaultAmt">ยอดมาตรฐานต่อคน (บาท)</label>
+              <input type="number" id="fListDefaultAmt" min="0" step="0.01" placeholder="เช่น 500" inputmode="decimal">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="fListDueDate">กำหนดชำระ (ไม่บังคับ)</label>
+              <input type="date" id="fListDueDate">
+            </div>
+            <div class="field">
+              <label for="fListDesc">รายละเอียดเพิ่มเติม</label>
+              <input type="text" id="fListDesc" placeholder="เช่น รวมค่าน้ำและน้ำแข็งแล้ว" maxlength="200">
+            </div>
+          </div>
+
+          <div class="field-group-box">
+            <div class="field-group-title">
+              <svg class="ic"><use href="#i-qr"/></svg>
+              บัญชีพร้อมเพย์รับเงิน (สำหรับรายการนี้)
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="fListPpId">เลขพร้อมเพย์ (เบอร์โทร / บัตร ปชช. / e-Wallet)</label>
+                <input type="text" id="fListPpId" placeholder="เช่น 081-234-5678" inputmode="numeric">
+                <small id="fListPpHint" class="hint"></small>
+              </div>
+              <div class="field">
+                <label for="fListPpName">ชื่อบัญชีผู้รับ</label>
+                <input type="text" id="fListPpName" placeholder="เช่น นายสมชาย ใจดี" maxlength="80">
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="fListSaveDefaultPp">
+              <span>บันทึกเป็นบัญชีพร้อมเพย์หลักสำหรับรายการใหม่ในอนาคต</span>
+            </label>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="modalList">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary">บันทึกรายการ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Clone Round Modal -->
+  <div class="modal-backdrop" id="modalClone" hidden role="dialog" aria-modal="true" aria-labelledby="modalCloneTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalCloneTitle">โคลนรายการไปรอบใหม่</h3>
+        <button type="button" class="icon-btn modal-close" data-close="modalClone" aria-label="ปิด"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <form id="formClone" class="modal-form">
+        <div class="modal-body">
+          <p class="modal-intro">คัดลอกรายชื่อจาก <strong id="cloneSourceName"></strong> เพื่อเริ่มเก็บเงินรอบถัดไปได้ทันที</p>
+          <div class="field">
+            <label for="fCloneTitle">ชื่อรายการใหม่ <span class="req">*</span></label>
+            <input type="text" id="fCloneTitle" required maxlength="100">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="fCloneDueDate">กำหนดชำระรอบใหม่</label>
+              <input type="date" id="fCloneDueDate">
+            </div>
+            <div class="field">
+              <label for="fCloneDefaultAmt">ยอดมาตรฐานต่อคน (บาท)</label>
+              <input type="number" id="fCloneDefaultAmt" min="0" step="0.01" inputmode="decimal">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="fCloneFilter">เลือกคนที่จะคัดลอก</label>
+              <select id="fCloneFilter">
+                <option value="all">ทุกคนในรายการเดิม</option>
+                <option value="unpaid">เฉพาะคนที่ยังค้างจ่าย / จ่ายบางส่วน</option>
+                <option value="paid">เฉพาะคนที่จ่ายครบแล้ว</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fCloneAmtMode">ยอดต้องจ่ายของแต่ละคน</label>
+              <select id="fCloneAmtMode">
+                <option value="keep">คงยอดเดิมของแต่ละคน</option>
+                <option value="default">รีเซ็ตเป็นยอดมาตรฐานใหม่ทุกคน</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="fCloneCarry">จัดการยอดค้างจากรอบเดิม</label>
+            <select id="fCloneCarry">
+              <option value="none">ไม่ยกยอดค้าง (เริ่มนับ 0 ใหม่)</option>
+              <option value="note_only">ใส่หมายเหตุแจ้งยอดค้างรอบก่อน</option>
+              <option value="add_to_due">บวกยอดค้างรอบก่อนเข้ายอดรอบใหม่</option>
+            </select>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="fCloneResetPay" checked>
+            <span>รีเซ็ตสถานะการจ่ายเป็น "ยังไม่จ่าย" ทั้งหมด</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="fCloneKeepNotes">
+            <span>คัดลอกหมายเหตุเดิมของแต่ละคนมาด้วย</span>
+          </label>
+          <div id="clonePreviewInfo" class="info-pill"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="modalClone">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary">สร้างรอบใหม่</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Bulk Add People Modal -->
+  <div class="modal-backdrop" id="modalBulkAdd" hidden role="dialog" aria-modal="true" aria-labelledby="modalBulkAddTitle">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3 id="modalBulkAddTitle">เพิ่มหลายคนพร้อมกัน (วางจาก LINE / Excel)</h3>
+        <button type="button" class="icon-btn modal-close" data-close="modalBulkAdd" aria-label="ปิด"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <form id="formBulkAdd" class="modal-form">
+        <div class="modal-body">
+          <div class="field-row align-end">
+            <div class="field grow">
+              <label for="fBulkText">วางรายชื่อ (1 บรรทัดต่อ 1 คน — รองรับเลขลำดับ, ขีด, อีโมจิ และยอดเงิน)</label>
+            </div>
+            <div class="field" style="max-width: 190px;">
+              <label for="fBulkDefaultAmt">ยอดเริ่มต้น (หากไม่ระบุ)</label>
+              <input type="number" id="fBulkDefaultAmt" min="0" step="0.01" inputmode="decimal">
+            </div>
+          </div>
+          <div class="field">
+            <textarea id="fBulkText" rows="7" placeholder="ตัวอย่างรูปแบบที่รองรับ:&#10;1. สมชาย&#10;2. สมหญิง 450&#10;- บีม, 380, ไม่ทานเผ็ด&#10;มิ้นท์ - 500 บาท&#10;กอล์ฟ (ตามไปทีหลัง)"></textarea>
+          </div>
+          <div class="preview-box">
+            <div class="preview-box-head">
+              <span>ตัวอย่างที่จะนำเข้า</span>
+              <strong id="bulkPreviewCount">0 คน</strong>
+            </div>
+            <div id="bulkPreviewList" class="bulk-preview-list"></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="modalBulkAdd">ยกเลิก</button>
+          <button type="submit" id="btnBulkSubmit" class="btn btn-primary" disabled>เพิ่มรายชื่อทั้งหมด</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Split Bill Modal -->
+  <div class="modal-backdrop" id="modalSplit" hidden role="dialog" aria-modal="true" aria-labelledby="modalSplitTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalSplitTitle">หารยอดรวมเท่ากัน</h3>
+        <button type="button" class="icon-btn modal-close" data-close="modalSplit" aria-label="ปิด"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <form id="formSplit" class="modal-form">
+        <div class="modal-body">
+          <div class="field">
+            <label for="fSplitTotal">ยอดบิลรวมก่อนบวก SC/VAT (บาท) <span class="req">*</span></label>
+            <input type="number" id="fSplitTotal" min="0" step="0.01" placeholder="เช่น 2450" required inputmode="decimal">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="fSplitSc">Service Charge (%)</label>
+              <div class="input-with-chips">
+                <input type="number" id="fSplitSc" min="0" max="100" step="0.1" value="0" inputmode="decimal">
+                <button type="button" class="mini-chip" data-set-sc="0">0%</button>
+                <button type="button" class="mini-chip" data-set-sc="10">10%</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="fSplitVat">VAT (%)</label>
+              <div class="input-with-chips">
+                <input type="number" id="fSplitVat" min="0" max="100" step="0.1" value="0" inputmode="decimal">
+                <button type="button" class="mini-chip" data-set-vat="0">0%</button>
+                <button type="button" class="mini-chip" data-set-vat="7">7%</button>
+              </div>
+            </div>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="fSplitVatOnSc" checked>
+            <span>คิด VAT ทับ Service Charge (มาตรฐานร้านอาหารในไทย)</span>
+          </label>
+          <div class="field-row">
+            <div class="field">
+              <label for="fSplitScope">ใช้กับใครบ้าง</label>
+              <select id="fSplitScope">
+                <option value="all">ทุกคนในรายการ</option>
+                <option value="unpaid">เฉพาะคนที่ยังจ่ายไม่ครบ</option>
+                <option value="selected">เฉพาะคนที่ติ๊กเลือก</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fSplitRound">การปัดเศษ</label>
+              <select id="fSplitRound">
+                <option value="exact">ตรงตัว (ทศนิยม 2 ตำแหน่ง)</option>
+                <option value="ceil1">ปัดขึ้นเป็นจำนวนเต็ม (1 ฿)</option>
+                <option value="ceil5">ปัดขึ้นทีละ 5 ฿</option>
+                <option value="ceil10">ปัดขึ้นทีละ 10 ฿</option>
+              </select>
+            </div>
+          </div>
+          <div id="splitResultBox" class="split-result-box"></div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="fSplitUpdateDefault" checked>
+            <span>อัปเดตเป็นยอดมาตรฐานต่อคนของรายการนี้ด้วย</span>
+          </label>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="modalSplit">ยกเลิก</button>
+          <button type="submit" id="btnSplitApply" class="btn btn-primary">นำยอดนี้ไปใช้</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Person Detail & Record Payment & Slips Modal -->
+  <div class="modal-backdrop" id="modalMember" hidden role="dialog" aria-modal="true" aria-labelledby="modalMemberTitle">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <div>
+          <h3 id="modalMemberTitle">บันทึกการจ่ายเงิน</h3>
+          <div id="modalMemberStatusBadge" class="modal-sub-badge"></div>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close="modalMember" aria-label="ปิด"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body member-modal-body">
+        <input type="hidden" id="fMemId">
+
+        <!-- Member summary strip -->
+        <div class="member-summary-strip" id="memberSummaryStrip"></div>
+
+        <!-- Tabs -->
+        <div class="modal-tabs" role="tablist">
+          <button type="button" class="modal-tab active" data-mtab="pay">บันทึกจ่าย / ประวัติ</button>
+          <button type="button" class="modal-tab" data-mtab="slips">รูปสลิป (<span id="tabSlipCount">0</span>)</button>
+          <button type="button" class="modal-tab" data-mtab="info">ข้อมูลรายชื่อ</button>
+        </div>
+
+        <!-- Tab 1: Record Payment & History -->
+        <div class="mtab-panel active" id="mtab-pay">
+          <form id="formAddPayment" class="pay-entry-box">
+            <div class="pay-entry-head">
+              <strong>เพิ่มรายการรับชำระเงิน (รองรับมัดจำ / แบ่งจ่ายหลายงวด)</strong>
+              <div class="quick-amt-chips" id="quickAmtChips"></div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="fPayAmount">จำนวนเงินที่ได้รับ (บาท) <span class="req">*</span></label>
+                <input type="number" id="fPayAmount" min="0.01" step="0.01" placeholder="เช่น 500" required inputmode="decimal">
+              </div>
+              <div class="field">
+                <label for="fPayDate">วันที่ / เวลาที่จ่าย</label>
+                <input type="datetime-local" id="fPayDate">
+              </div>
+              <div class="field">
+                <label for="fPayMethod">ช่องทาง</label>
+                <select id="fPayMethod"></select>
+              </div>
+            </div>
+            <div class="field-row align-end">
+              <div class="field grow">
+                <label for="fPayNote">หมายเหตุงวดนี้ (ไม่บังคับ)</label>
+                <input type="text" id="fPayNote" placeholder="เช่น มัดจำงวดแรก, โอนผ่าน K-Plus">
+              </div>
+              <button type="submit" class="btn btn-primary">
+                <svg class="ic"><use href="#i-plus"/></svg>
+                บันทึกยอดจ่าย
+              </button>
+            </div>
+          </form>
+
+          <div class="section-subtitle">ประวัติการชำระเงิน</div>
+          <div id="paymentHistoryList" class="payment-history-list"></div>
+        </div>
+
+        <!-- Tab 2: Slip Gallery -->
+        <div class="mtab-panel" id="mtab-slips">
+          <div id="slipDropZone" class="slip-dropzone" tabindex="0">
+            <svg class="ic-lg"><use href="#i-image"/></svg>
+            <div class="slip-dropzone-text">
+              <strong>ลากรูปสลิปมาวางที่นี่</strong> หรือ <span class="link-like">คลิกเลือกไฟล์</span>
+              <small>รองรับการกด <strong>Ctrl+V</strong> เพื่อวางรูปภาพจากคลิปบอร์ด • บีบอัดอัตโนมัติและเก็บในเบราว์เซอร์ (IndexedDB)</small>
+            </div>
+            <input type="file" id="modalSlipInput" accept="image/*" multiple hidden>
+          </div>
+          <div id="modalSlipGrid" class="slip-grid"></div>
+        </div>
+
+        <!-- Tab 3: Edit Person Info -->
+        <div class="mtab-panel" id="mtab-info">
+          <form id="formMemberInfo" class="info-edit-form">
+            <div class="field-row">
+              <div class="field">
+                <label for="fMemName">ชื่อ / ชื่อเล่น <span class="req">*</span></label>
+                <input type="text" id="fMemName" required maxlength="80">
+              </div>
+              <div class="field">
+                <label for="fMemContact">ช่องทางติดต่อ / LINE / เบอร์โทร</label>
+                <input type="text" id="fMemContact" placeholder="เช่น @line_id หรือ 08x-xxx" maxlength="60">
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="fMemDue">ยอดที่ต้องจ่าย (บาท) <span class="req">*</span></label>
+                <input type="number" id="fMemDue" min="0" step="0.01" required inputmode="decimal">
+              </div>
+              <div class="field">
+                <label for="fMemNote">หมายเหตุประจำคน</label>
+                <input type="text" id="fMemNote" placeholder="เช่น สั่งอาหารเพิ่ม 70 บ." maxlength="200">
+              </div>
+            </div>
+            <div class="info-save-row">
+              <button type="submit" class="btn btn-primary">บันทึกข้อมูลผู้จ่าย</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="modal-foot between">
+        <div class="modal-foot-left">
+          <button type="button" id="btnMemOpenQr" class="btn btn-promptpay btn-sm">
+            <svg class="ic"><use href="#i-qr"/></svg>
+            QR ยอดค้าง
+          </button>
+          <button type="button" id="btnMemCopyRemind" class="btn btn-secondary btn-sm">
+            <svg class="ic"><use href="#i-copy"/></svg>
+            คัดลอกข้อความแจ้งยอด
+          </button>
+        </div>
+        <button type="button" class="btn btn-ghost" data-close="modalMember">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. PromptPay QR Modal -->
+  <div class="modal-backdrop" id="modalQr" hidden role="dialog" aria-modal="true" aria-labelledby="modalQrTitle">
+    <div class="modal modal-qr">
+      <div class="modal-head">
+        <h3 id="modalQrTitle">QR พร้อมเพย์ (PromptPay)</h3>
+        <button type="button" class="icon-btn modal-close" data-close="modalQr" aria-label="ปิด"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="qr-card-shell" id="qrCardShell">
+          <div class="qr-card-banner">
+            <div class="qr-banner-title">THAI QR PAYMENT</div>
+            <div class="qr-banner-sub">พร้อมเพย์ • PromptPay</div>
+          </div>
+          <div class="qr-banner-stripe"></div>
+          <div class="qr-card-inner">
+            <div id="qrPersonTag" class="qr-person-tag" hidden></div>
+            <div class="qr-canvas-frame">
+              <canvas id="qrCanvas" width="240" height="240"></canvas>
+              <div id="qrErrorBox" class="qr-error-box" hidden></div>
+            </div>
+            <div id="qrAmountDisplay" class="qr-amount-display tabular"></div>
+            <div id="qrAccountDisplay" class="qr-account-display"></div>
+            <div id="qrIdDisplay" class="qr-id-display tabular"></div>
+          </div>
+        </div>
+
+        <div class="qr-controls">
+          <div class="field-row">
+            <div class="field">
+              <label for="fQrId">เลขพร้อมเพย์</label>
+              <input type="text" id="fQrId" placeholder="081-234-5678 / 13 หลัก / 15 หลัก" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="fQrAmount">ยอดเงิน (บาท — เว้นว่างได้)</label>
+              <input type="number" id="fQrAmount" min="0" step="0.01" placeholder="ไม่ระบุยอด" inputmode="decimal">
+            </div>
+          </div>
+          <div class="field">
+            <label for="fQrName">ชื่อบัญชีที่แสดงบนการ์ด</label>
+            <input type="text" id="fQrName" placeholder="เช่น นายสมชาย ใจดี">
+          </div>
+          <div class="qr-quick-row">
+            <button type="button" id="btnQrSaveToList" class="link-btn">บันทึกเลขนี้ใส่รายการปัจจุบัน</button>
+            <button type="button" id="btnQrClearAmt" class="link-btn">ไม่ระบุยอด (สแกนกรอกเอง)</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot between">
+        <div class="modal-foot-left">
+          <button type="button" id="btnQrCopyId" class="btn btn-secondary btn-sm">
+            <svg class="ic"><use href="#i-copy"/></svg>
+            คัดลอกเลข
+          </button>
+          <button type="button" id="btnQrCopyMsg" class="btn btn-secondary btn-sm">
+            <svg class="ic"><use href="#i-chat"/></svg>
+            คัดลอกข้อความ
+          </button>
+        </div>
+        <button type="button" id="btnQrDownloadPng" class="btn btn-promptpay">
+          <svg class="ic"><use href="#i-download"/></svg>
+          บันทึกรูป QR (PNG)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. LINE / Chat Summary Modal -->
+  <div class="modal-backdrop" id="modalSummary" hidden role="dialog" aria-modal="true" aria-labelledby="modalSummaryTitle">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3 id="modalSummaryTitle">สรุปรายชื่อส่ง LINE / แชต</h3>
+        <button type="button" class="icon-btn modal-close" data-close="modalSummary" aria-label="ปิด"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="preset-bar" id="summaryPresetBar">
+          <button type="button" class="chip active" data-preset="standard">มาตรฐาน (อีโมจิ)</button>
+          <button type="button" class="chip" data-preset="unpaid_only">เฉพาะคนค้างจ่าย (ทวงยอด)</button>
+          <button type="button" class="chip" data-preset="formal">ทางการ (ไม่มีอีโมจิ)</button>
+        </div>
+        <div class="summary-toggles">
+          <label class="checkbox-row"><input type="checkbox" id="sumShowAmount" checked><span>แสดงยอดเงิน</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="sumShowTotals" checked><span>แสดงยอดรวม</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="sumShowDueDate" checked><span>แสดงกำหนดชำระ</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="sumShowPromptPay" checked><span>แสดงเลขพร้อมเพย์</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="sumShowDate"><span>แสดงวันที่จ่าย</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="sumShowNote"><span>แสดงหมายเหตุ</span></label>
+        </div>
+        <div class="field">
+          <label for="summaryPreviewArea">ตัวอย่างข้อความ (แก้ไขก่อนคัดลอกได้)</label>
+          <textarea id="summaryPreviewArea" class="summary-textarea" rows="13"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot between">
+        <span class="hint" id="summaryCharCount">0 ตัวอักษร</span>
+        <div class="modal-foot-right">
+          <button type="button" class="btn btn-ghost" data-close="modalSummary">ปิด</button>
+          <button type="button" id="btnCopySummary" class="btn btn-line">
+            <svg class="ic"><use href="#i-copy"/></svg>
+            คัดลอกข้อความส่ง LINE
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Update Program Modal -->
+  <div class="modal-backdrop" id="modalUpdate" hidden role="dialog" aria-modal="true" aria-labelledby="modalUpdateTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalUpdateTitle">อัปเดตโปรแกรม</h3>
+        <button type="button" class="icon-btn modal-close" data-close="modalUpdate" aria-label="ปิด"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="upd-card">
+          <div class="upd-row"><span class="upd-label">เวอร์ชันที่ใช้อยู่</span><strong id="updCurVer"></strong></div>
+          <div class="upd-row"><span class="upd-label">โหมด</span><span id="updMode"></span></div>
+          <ul id="updCurNotes" class="upd-notes"></ul>
+        </div>
+        <p id="updStatus" class="upd-status" role="status" aria-live="polite"></p>
+        <div id="updLatestBox" class="upd-card upd-card-new" hidden>
+          <div class="upd-row"><span class="upd-label">เวอร์ชันใหม่</span><strong id="updLatestVer"></strong></div>
+          <ul id="updLatestNotes" class="upd-notes"></ul>
+        </div>
+        <p class="hint">ข้อมูลรายการและสลิปจะไม่หายเมื่ออัปเดต (เก็บอยู่ในเบราว์เซอร์ของเครื่องนี้)</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="btnUpdCheck" class="btn btn-secondary">ตรวจสอบอัปเดต</button>
+        <button type="button" id="btnUpdApply" class="btn btn-primary" hidden>อัปเดตเลย</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Backup / Export / Restore Modal -->
+  <div class="modal-backdrop" id="modalBackup" hidden role="dialog" aria-modal="true" aria-labelledby="modalBackupTitle">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3 id="modalBackupTitle">ส่งออก CSV และสำรอง / กู้คืนข้อมูล</h3>
+        <button type="button" class="icon-btn modal-close" data-close="modalBackup" aria-label="ปิด"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div id="storageStatsBox" class="storage-stats-box"></div>
+
+        <div class="backup-grid">
+          <div class="backup-card">
+            <h4><svg class="ic"><use href="#i-file"/></svg> ส่งออก Excel / CSV</h4>
+            <p>รองรับภาษาไทยใน Microsoft Excel อัตโนมัติ (UTF-8 BOM)</p>
+            <div class="backup-card-actions">
+              <button type="button" id="btnBackupCsvCurrent" class="btn btn-secondary btn-sm btn-block">ส่งออกรายการปัจจุบัน (.csv)</button>
+              <button type="button" id="btnBackupCsvAll" class="btn btn-secondary btn-sm btn-block">ส่งออกสรุปทุกรายการ (.csv)</button>
+            </div>
+          </div>
+
+          <div class="backup-card">
+            <h4><svg class="ic"><use href="#i-download"/></svg> สำรองข้อมูลทั้งหมด (JSON)</h4>
+            <p>เก็บไฟล์ไว้ย้ายเครื่อง หรือป้องกันข้อมูลหายเมื่อล้างแคชเบราว์เซอร์</p>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkIncludeSlips" checked>
+              <span>รวมรูปสลิปทั้งหมดในไฟล์สำรอง</span>
+            </label>
+            <div class="backup-card-actions">
+              <button type="button" id="btnBackupJson" class="btn btn-primary btn-sm btn-block">ดาวน์โหลดไฟล์สำรอง (.json)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="backup-restore-box">
+          <h4><svg class="ic"><use href="#i-upload"/></svg> กู้คืน / นำเข้าข้อมูลจากไฟล์ JSON</h4>
+          <div class="field-row align-center">
+            <div class="field">
+              <label for="fRestoreMode">รูปแบบการนำเข้า</label>
+              <select id="fRestoreMode">
+                <option value="merge">รวมเพิ่มกับข้อมูลที่มีอยู่ (ปลอดภัย ไม่ลบของเดิม)</option>
+                <option value="replace">แทนที่ข้อมูลทั้งหมดในเครื่อง</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>&nbsp;</label>
+              <button type="button" id="btnPickRestoreFile" class="btn btn-secondary btn-block">
+                <svg class="ic"><use href="#i-upload"/></svg>
+                เลือกไฟล์ .json เพื่อนำเข้า
+              </button>
+              <input type="file" id="restoreFileInput" accept=".json,application/json" hidden>
+            </div>
+          </div>
+        </div>
+
+        <div class="danger-zone">
+          <div>
+            <strong>ล้างข้อมูลทั้งหมด</strong>
+            <small>ลบทุกรายการและรูปสลิปออกจากเบราว์เซอร์นี้ (ไม่สามารถย้อนกลับได้)</small>
+          </div>
+          <button type="button" id="btnFactoryReset" class="btn btn-outline-danger btn-sm">ล้างข้อมูลทั้งหมด</button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close="modalBackup">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. Global Settings Modal -->
+  <div class="modal-backdrop" id="modalSettings" hidden role="dialog" aria-modal="true" aria-labelledby="modalSettingsTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalSettingsTitle">ตั้งค่าพร้อมเพย์หลัก</h3>
+        <button type="button" class="icon-btn modal-close" data-close="modalSettings" aria-label="ปิด"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <form id="formSettings" class="modal-form">
+        <div class="modal-body">
+          <p class="modal-intro">ใช้เป็นค่าเริ่มต้นอัตโนมัติเมื่อสร้างรายการใหม่ และใช้แทนเมื่อรายการนั้นไม่ได้ระบุเลขพร้อมเพย์เฉพาะ</p>
+          <div class="field">
+            <label for="fSetPpId">เลขพร้อมเพย์หลัก</label>
+            <input type="text" id="fSetPpId" placeholder="เช่น 081-234-5678" inputmode="numeric">
+            <small id="fSetPpHint" class="hint"></small>
+          </div>
+          <div class="field">
+            <label for="fSetPpName">ชื่อบัญชีหลัก</label>
+            <input type="text" id="fSetPpName" placeholder="เช่น นายสมชาย ใจดี" maxlength="80">
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="modalSettings">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary">บันทึกการตั้งค่า</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 10. Confirm Dialog Modal -->
+  <div class="modal-backdrop" id="modalConfirm" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3 id="confirmTitle">ยืนยันการทำรายการ</h3>
+        <button type="button" class="icon-btn modal-close" data-close="modalConfirm" aria-label="ปิด"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" class="confirm-msg"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" id="btnConfirmCancel">ยกเลิก</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmOk">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11. Lightbox Viewer for Slip Images -->
+  <div class="lightbox" id="slipLightbox" hidden role="dialog" aria-modal="true" aria-label="ดูรูปสลิป">
+    <div class="lightbox-bar">
+      <div class="lightbox-meta" id="lightboxMeta"></div>
+      <div class="lightbox-actions">
+        <button type="button" id="btnLbDownload" class="btn btn-sm btn-secondary">
+          <svg class="ic"><use href="#i-download"/></svg>
+          ดาวน์โหลด
+        </button>
+        <button type="button" id="btnLbDelete" class="btn btn-sm btn-outline-danger">
+          <svg class="ic"><use href="#i-trash"/></svg>
+          ลบรูป
+        </button>
+        <button type="button" id="btnLbClose" class="icon-btn light" aria-label="ปิด">
+          <svg class="ic"><use href="#i-x"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="lightbox-stage">
+      <button type="button" id="btnLbPrev" class="lb-nav lb-prev" aria-label="รูปก่อนหน้า" hidden>
+        <svg class="ic"><use href="#i-chev-l"/></svg>
+      </button>
+      <img id="lightboxImg" src="" alt="รูปสลิปการโอนเงิน">
+      <button type="button" id="btnLbNext" class="lb-nav lb-next" aria-label="รูปถัดไป" hidden>
+        <svg class="ic"><use href="#i-chev-r"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification Stack -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- Plain scripts (no type="module" so file:// double-click works without CORS issues) -->
+  <script defer src="js/qrcode.js"></script>
+  <script defer src="js/promptpay.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/app.js"></script>
+  <script defer src="js/version.js"></script>
+  <script defer src="js/pwa.js"></script>
+</body>
+</html>

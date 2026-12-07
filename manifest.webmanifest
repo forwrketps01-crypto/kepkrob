@@ -1,0 +1,21 @@
+{
+  "name": "เก็บครบ — เช็คลิสต์คนจ่ายเงิน",
+  "short_name": "เก็บครบ",
+  "description": "โปรแกรมเช็คลิสต์คนจ่ายเงิน หารค่าใช้จ่าย สร้าง QR พร้อมเพย์ และเก็บสลิป",
+  "lang": "th",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#0d7a5f",
+  "categories": ["finance", "productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

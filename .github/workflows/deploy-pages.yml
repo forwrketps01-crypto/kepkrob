@@ -1,0 +1,51 @@
+# Deploy "เก็บครบ" ขึ้น GitHub Pages อัตโนมัติทุกครั้งที่ push เข้า main
+# ตั้งค่าครั้งเดียว: repo → Settings → Pages → Build and deployment → Source = "GitHub Actions"
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare site folder
+        run: |
+          mkdir -p _site
+          cp -r index.html styles.css sw.js manifest.webmanifest .nojekyll js icons _site/
+          # สร้าง version.json จาก js/version.js (ใช้กับเมนู "อัปเดตโปรแกรม" ในแอป)
+          node -e "globalThis.window=globalThis; require('./js/version.js'); const v=globalThis.KEPKROB_VERSION; if(!/^\d+\.\d+\.\d+$/.test(v.version)) throw new Error('bad version '+v.version); require('fs').writeFileSync('_site/version.json', JSON.stringify(v, null, 2));"
+          cat _site/version.json
+          APP_VER=$(node -p "JSON.parse(require('fs').readFileSync('_site/version.json','utf8')).version")
+          # เปลี่ยนเลขแคชทุก deploy เพื่อให้ผู้ใช้ได้เวอร์ชันใหม่อัตโนมัติ
+          sed -i "s/var CACHE_VERSION = '[^']*';/var CACHE_VERSION = '${APP_VER}-${GITHUB_SHA::8}';/" _site/sw.js
+          grep -n "CACHE_VERSION =" _site/sw.js
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
