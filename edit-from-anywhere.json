@@ -1,0 +1,148 @@
+{
+  "$comment": "วิธีแก้โปรแกรม 'เก็บครบ' จากที่อื่น (เครื่องอื่น / คนอื่น / AI ตัวอื่น / เว็บ GitHub) ให้งานต่อเนื่องและไม่ทับกัน · ใช้คู่กับ program-rules.json (กฎ R0–R9 ที่ระบบตรวจจริง) และ ai-update-guide.json (ขั้นตอนละเอียดสำหรับ AI) · อ่านไฟล์นี้ก่อนเริ่มแก้จากที่ใหม่ครั้งแรก",
+  "guide_version": 1,
+
+  "core_principles": [
+    "GitHub (branch main) คือของจริงที่เดียว — สำเนาในเครื่องไหนก็อาจล้าสมัยได้เสมอ",
+    "ก่อนแก้: ดึงของล่าสุดจาก GitHub + อ่านว่าคนก่อนหน้าแก้อะไร (กฎ R1)",
+    "ระหว่างแก้: จองงานใน GitHub Issues เพื่อให้คนอื่นรู้ว่าใครแก้อะไรอยู่",
+    "หลังแก้: ออกเวอร์ชันใหม่ + เขียนสรุปใน CHANGELOG ทันที แล้วส่งขึ้น GitHub (กฎ R3) — ห้ามปล่อยงานค้างในเครื่องนาน",
+    "ทุกการเปลี่ยนแปลงต้องมีร่องรอยที่คนถัดไปอ่านต่อได้: commit message, CHANGELOG.md, notes ใน js/version.js, Issue"
+  ],
+
+  "where": {
+    "repo": "https://github.com/forwrketps01-crypto/kepkrob",
+    "clone_url": "https://github.com/forwrketps01-crypto/kepkrob.git",
+    "branch": "main",
+    "site": "https://forwrketps01-crypto.github.io/kepkrob/",
+    "issues": "https://github.com/forwrketps01-crypto/kepkrob/issues",
+    "releases": "https://github.com/forwrketps01-crypto/kepkrob/releases",
+    "deploy_status": "https://github.com/forwrketps01-crypto/kepkrob/actions",
+    "owner": "forwrketps01-crypto (เชิญ Collaborator / แก้ Settings ได้คนเดียว)"
+  },
+
+  "access": {
+    "who_can_push": "เจ้าของ repo และ Collaborator ที่รับคำเชิญแล้ว",
+    "request_access": "ส่งชื่อผู้ใช้ GitHub ให้เจ้าของ → เจ้าของเชิญที่ Settings → Collaborators → ผู้ถูกเชิญกด Accept ที่ https://github.com/forwrketps01-crypto/kepkrob/invitations",
+    "token_scopes_needed": "ถ้าใช้ GitHub CLI: repo + workflow (workflow จำเป็นเมื่อแก้ไฟล์ใน .github/workflows/) → gh auth refresh -h github.com -s workflow",
+    "never": "ห้ามแชร์รหัสผ่าน / token ระหว่างคน — แต่ละคนใช้บัญชี GitHub ของตัวเอง เพื่อให้ประวัติบอกได้ว่าใครแก้อะไร"
+  },
+
+  "first_time_setup": {
+    "$comment": "ทำครั้งเดียวต่อเครื่อง",
+    "windows": [
+      "ติดตั้ง Git for Windows: https://git-scm.com/download/win",
+      "(แนะนำ) ติดตั้ง GitHub CLI: https://cli.github.com แล้วรัน gh auth login --web",
+      "(ไม่บังคับ) ติดตั้ง Python เพื่อใช้เมนูทดสอบในเครื่อง",
+      "git clone https://github.com/forwrketps01-crypto/kepkrob.git",
+      "ดับเบิลคลิก UPDATE.bat หนึ่งครั้ง — จะตั้งชื่อผู้แก้ และเปิดระบบตรวจกฎ (R0) ให้อัตโนมัติ"
+    ],
+    "mac_linux": [
+      "ติดตั้ง git (และ gh ถ้าต้องการ)",
+      "git clone https://github.com/forwrketps01-crypto/kepkrob.git && cd kepkrob",
+      "git config core.hooksPath .githooks",
+      "git config user.name \"ชื่อของคุณ\" && git config user.email \"อีเมล GitHub\"",
+      "ไม่มี UPDATE.bat บน Mac/Linux → ใช้คำสั่งใน session_workflow แทน"
+    ],
+    "check": "git config core.hooksPath ต้องได้ .githooks · git remote get-url origin ต้องเป็น clone_url"
+  },
+
+  "session_workflow": {
+    "$comment": "ทำทุกครั้งที่เริ่มแก้ ไม่ว่าจะแก้จากที่ไหน",
+    "1_sync": {
+      "do": "ดึงของล่าสุดและดูว่ามีใครแก้อะไรไปบ้าง",
+      "windows_menu": "UPDATE.bat → เมนู 1 (ตรวจสอบ) → เมนู 2 (ดึงล่าสุด)",
+      "commands": [
+        "git fetch origin --tags",
+        "git status",
+        "git pull --rebase --autostash origin main",
+        "git log --oneline -10"
+      ],
+      "read": ["CHANGELOG.md (3 เวอร์ชันบนสุด)", "Issues ที่เปิดอยู่ — ดูว่ามีใครจองงานที่จะแก้ไว้แล้วหรือยัง"]
+    },
+    "2_claim": {
+      "do": "จองงานก่อนลงมือ (ข้ามได้ถ้าเป็นงานเล็กที่เสร็จภายในรอบเดียว)",
+      "how": "เปิด Issue ใหม่ ชื่อ '[กำลังแก้] <สิ่งที่จะทำ>' ใส่ว่าใครทำ แก้ไฟล์ไหน คาดว่าเสร็จเมื่อไร",
+      "command": "gh issue create -R forwrketps01-crypto/kepkrob --title \"[กำลังแก้] ...\" --body \"ผู้แก้: ... | ไฟล์: ... | แหล่ง: (เครื่อง/AI/เว็บ)\"",
+      "if_already_claimed": "อย่าแก้ไฟล์เดียวกัน — คอมเมนต์ใน Issue นั้นเพื่อคุยกันก่อน"
+    },
+    "3_edit": {
+      "do": "แก้ตามกฎ program-rules.json และทดสอบ (R7)",
+      "test": "UPDATE.bat เมนู 4 หรือ python -m http.server 8080 แล้วเปิด http://localhost:8080/",
+      "keep_small": "แก้ทีละเรื่อง ส่งขึ้นบ่อย ๆ — ยิ่งค้างในเครื่องนาน ยิ่งชนกับคนอื่นง่าย"
+    },
+    "4_release": {
+      "do": "ออกเวอร์ชันและส่งขึ้น GitHub (R3)",
+      "windows_menu": "UPDATE.bat → เมนู 3 (ทำเลขเวอร์ชัน + CHANGELOG + tag + push ให้ครบ)",
+      "commands": [
+        "แก้ js/version.js: version (X.Y.Z มากกว่าใน origin/main), date, notes",
+        "เพิ่มหัวข้อ '## vX.Y.Z — YYYY-MM-DD (ชื่อผู้แก้)' บนสุดของ CHANGELOG.md",
+        "git add -A && git commit -m \"vX.Y.Z: <สรุป>\"   (ใส่ 'closes #<เลข Issue>' ในข้อความถ้ามี Issue)",
+        "git tag -a vX.Y.Z -m vX.Y.Z",
+        "git push origin HEAD:main --follow-tags"
+      ],
+      "docs_only": "แก้เฉพาะเอกสาร/เครื่องมือ (ไม่ตรง program_files_regex) ไม่ต้องออกเวอร์ชัน — commit + push ได้เลย"
+    },
+    "5_verify_and_close": {
+      "do": "ตรวจว่าขึ้นเว็บจริง แล้วปิดงาน",
+      "commands": [
+        "gh run list -R forwrketps01-crypto/kepkrob --limit 1   (ต้องเป็น ✓)",
+        "gh release view vX.Y.Z -R forwrketps01-crypto/kepkrob",
+        "curl -s https://forwrketps01-crypto.github.io/kepkrob/version.json"
+      ],
+      "close_issue": "ปิด Issue ที่จองไว้ (ถ้าใส่ 'closes #n' ใน commit จะปิดเอง)"
+    }
+  },
+
+  "sources": {
+    "$comment": "วิธีเฉพาะของแต่ละแหล่งที่แก้ได้ — ทุกแหล่งต้องทำ session_workflow เหมือนกัน",
+    "windows_with_UPDATE_bat": {
+      "how": "ดับเบิลคลิก UPDATE.bat แล้วทำเมนู 1 → 2 → แก้ → 4 → 3",
+      "checks_run": "git hook (pre-commit, pre-push) + GitHub Actions"
+    },
+    "any_computer_git_cli": {
+      "how": "ใช้คำสั่งใน session_workflow",
+      "checks_run": "git hook (ถ้าตั้ง core.hooksPath แล้ว) + GitHub Actions"
+    },
+    "ai_agent_on_a_computer": {
+      "examples": ["Claude Code", "Codex CLI", "Gemini CLI", "Cursor", "Copilot ใน VS Code"],
+      "how": "เปิด AI ในโฟลเดอร์ repo — AI จะอ่าน CLAUDE.md / AGENTS.md / GEMINI.md / .github/copilot-instructions.md ซึ่งสั่งให้อ่าน program-rules.json + ai-update-guide.json เอง · ถ้า AI ไม่อ่านเอง ให้สั่งว่า 'อ่าน program-rules.json และ edit-from-anywhere.json ก่อนเริ่มงาน'",
+      "must": "AI ห้ามใช้ --no-verify / --force · ส่งงานในนามบัญชี GitHub ของคนที่สั่ง AI · ใส่ใน commit/Issue ว่าแก้ผ่าน AI ตัวไหน",
+      "checks_run": "git hook + GitHub Actions"
+    },
+    "ai_agent_in_the_cloud": {
+      "examples": ["Claude Code บนเว็บ", "Codex cloud", "Copilot coding agent", "Jules"],
+      "how": "ให้ agent ทำงานบน branch ของตัวเองแล้วเปิด Pull Request เข้า main — คนตรวจแล้วกด Merge",
+      "must": "ใน PR ต้องมีการเพิ่มเวอร์ชัน + CHANGELOG แล้ว (ถ้าแก้ไฟล์โปรแกรม) และต้องอัปเดตจาก main ล่าสุดก่อน Merge (ปุ่ม 'Update branch')",
+      "checks_run": "ไม่มี git hook (cloud) → GitHub Actions ตรวจหลัง Merge: ผิดกฎ = ไม่ deploy ต้องแก้ด้วย commit ถัดไป",
+      "tag": "ไม่ต้องสร้าง tag เอง — workflow สร้าง tag + Release ให้หลัง deploy ผ่าน"
+    },
+    "github_website_or_github_dev": {
+      "how": "เปิดไฟล์บน github.com แล้วกดปุ่ม . (จุด) เพื่อเปิด github.dev แก้ได้หลายไฟล์ใน commit เดียว",
+      "must": "แก้ไฟล์โปรแกรม + js/version.js + CHANGELOG.md ให้อยู่ใน commit เดียวกัน (ถ้าแยก commit ระบบจะไม่ deploy ตัวที่ไม่ได้เพิ่มเวอร์ชัน)",
+      "checks_run": "ไม่มี git hook → GitHub Actions ตรวจหลัง commit",
+      "tag": "ไม่ต้องสร้าง tag — workflow สร้างให้",
+      "test": "ทดสอบในเครื่องไม่ได้ — เหมาะกับงานเล็ก (แก้คำ/สี) เท่านั้น"
+    },
+    "phone": {
+      "how": "แอป GitHub Mobile ใช้ดู Issues / Releases / ผล deploy และ Merge PR ได้ — ไม่แนะนำให้แก้โค้ดจากมือถือ"
+    }
+  },
+
+  "conflicts_and_handover": {
+    "same_version_number": "ถ้ามีคนออกเวอร์ชันเดียวกันก่อน (pre-push แจ้งว่า GitHub มีงานใหม่) → git pull --rebase --autostash origin main → ถ้า js/version.js / CHANGELOG.md ชนกัน: ใช้เวอร์ชันที่สูงกว่าแล้ว +1 และเก็บหัวข้อ CHANGELOG ของทั้งสองคน (ของคุณอยู่บนสุด) → ลบ tag เก่าในเครื่อง (git tag -d vX.Y.Z) สร้างใหม่ → push",
+    "code_conflict": "ไฟล์โค้ดชนกัน → git rebase --abort แล้วคุยกับผู้แก้อีกคนใน Issue — AI ห้ามแก้ conflict เองโดยไม่ถามผู้ใช้",
+    "unfinished_work": "งานยังไม่เสร็จแต่ต้องหยุด/ย้ายเครื่อง → ห้าม push เข้า main (จะขึ้นเว็บทันที) · ให้ push ขึ้น branch แยก: git switch -c wip/<ชื่อ>-<เรื่อง> && git push -u origin wip/<ชื่อ>-<เรื่อง> แล้วเขียนใน Issue ว่าค้างตรงไหน · คนที่ทำต่อ: git fetch && git switch wip/<ชื่อ>-<เรื่อง> · เสร็จแล้ว rebase บน main + ออกเวอร์ชัน + เปิด PR หรือ merge เข้า main",
+    "handover_note": "เขียนใน Issue ก่อนส่งต่อ: ทำอะไรไปแล้ว / เหลืออะไร / ไฟล์ที่แตะ / ทดสอบแล้วหรือยัง / ใครหรือ AI ตัวไหนทำ",
+    "deploy_failed": "ถ้า Actions แสดง ✗ → gh run view --log-failed ดูว่าผิดกฎข้อไหน แก้แล้ว push ใหม่ (ห้าม force push ย้อนประวัติ)"
+  },
+
+  "do_not": [
+    "ห้าม push --force หรือแก้ประวัติบน main",
+    "ห้ามใช้ --no-verify ข้ามการตรวจกฎ",
+    "ห้ามแก้ไฟล์โปรแกรมโดยไม่ดึงของล่าสุดก่อน",
+    "ห้ามปล่อยงานค้างในเครื่องหลายวันโดยไม่ push ขึ้น branch wip/ และไม่บอกใน Issue",
+    "ห้ามแชร์บัญชี / token GitHub",
+    "ห้ามแก้ Settings ของ repo (Pages, Collaborators, visibility) ถ้าไม่ใช่เจ้าของหรือไม่ได้รับอนุญาต"
+  ]
+}

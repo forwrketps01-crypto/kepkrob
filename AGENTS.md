@@ -1,8 +1,9 @@
 # คำสั่งสำหรับ AI ที่แก้โปรแกรม "เก็บครบ"
 
-**ก่อนแก้ไขอะไรก็ตาม ต้องอ่าน 2 ไฟล์นี้ทั้งไฟล์:**
+**ก่อนแก้ไขอะไรก็ตาม ต้องอ่านไฟล์เหล่านี้ทั้งไฟล์:**
 1. `program-rules.json` — กฎที่ต้องทำตาม (R0–R9) ถูกตรวจจริงโดย git hook + GitHub Actions
 2. `ai-update-guide.json` — ขั้นตอนและคำสั่ง: `before_update` → `while_editing` → `publish` → `verify_after_publish`
+3. `edit-from-anywhere.json` — ถ้าแก้จากเครื่อง/คน/AI/แหล่งอื่น: ตั้งค่าครั้งแรก, จองงานใน Issues, ส่งต่องานค้าง, แก้ผ่านเว็บหรือ cloud agent
 
 สรุปกฎสำคัญ:
 - **R0** หลัง clone: `git config core.hooksPath .githooks`

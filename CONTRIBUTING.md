@@ -21,6 +21,10 @@ git clone https://github.com/<ชื่อผู้ดูแล>/kepkrob.git
 เข้า https://github.com/forwrketps01-crypto/kepkrob → ปุ่ม **Watch** (มุมขวาบน) → **Custom** → ติ๊ก **Releases** → **Apply**
 ทุกครั้งที่มีเวอร์ชันใหม่ จะได้อีเมลพร้อมสรุปสิ่งที่แก้ (ระบบสร้าง Release ให้อัตโนมัติ) ดูย้อนหลังได้ที่หน้า Releases และ `CHANGELOG.md`
 
+## แก้จากที่อื่น / หลายคนพร้อมกัน
+
+ดู `edit-from-anywhere.json` — วิธีตั้งค่าเครื่องใหม่, **จองงานใน GitHub Issues** (ชื่อ `[กำลังแก้] ...`) กันแก้ชน, ส่งต่องานที่ยังไม่เสร็จผ่าน branch `wip/...`, และการแก้ผ่านเว็บ GitHub หรือ AI บน cloud
+
 ## กฎการแก้ไข (บังคับใช้อัตโนมัติ)
 
 กฎทั้งหมดอยู่ใน `program-rules.json` ระบบจะตรวจให้เองเมื่อ commit / push และตรวจซ้ำบน GitHub:

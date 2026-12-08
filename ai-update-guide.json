@@ -113,7 +113,8 @@
     "program-rules.json": "กฎการแก้ไขโปรแกรม (R0–R9) + program_files_regex ที่สคริปต์ตรวจใช้",
     "tools/check-rules.sh": "สคริปต์ตรวจกฎ (pre-commit / pre-push / ci) — อ่าน program_files_regex จาก program-rules.json",
     ".githooks/": "git hook: pre-commit (R1 ต้องไม่เก่ากว่า GitHub) และ pre-push (R1/R2/R3)",
-    "CLAUDE.md / AGENTS.md / GEMINI.md / .github/copilot-instructions.md": "ตัวชี้ให้ AI แต่ละเจ้า (Claude / Codex, Cursor ฯลฯ / Gemini / Copilot) อ่าน program-rules.json และไฟล์นี้ก่อนทำงาน — เนื้อหาเหมือนกันทุกไฟล์"
+    "CLAUDE.md / AGENTS.md / GEMINI.md / .github/copilot-instructions.md": "ตัวชี้ให้ AI แต่ละเจ้า (Claude / Codex, Cursor ฯลฯ / Gemini / Copilot) อ่าน program-rules.json และไฟล์นี้ก่อนทำงาน — เนื้อหาเหมือนกันทุกไฟล์",
+    "edit-from-anywhere.json": "วิธีแก้จากแหล่งอื่น (เครื่องใหม่ / คนอื่น / AI cloud / เว็บ GitHub) + จองงานใน Issues + ส่งต่องานค้างผ่าน branch wip/"
   },
   "rules": {
     "$comment": "กฎทั้งหมดย้ายไปที่ program-rules.json (R0–R9) ซึ่งถูกตรวจจริงโดย tools/check-rules.sh ผ่าน .githooks (pre-commit, pre-push) และงาน check-rules ใน GitHub Actions",
