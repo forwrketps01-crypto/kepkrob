@@ -1,6 +1,6 @@
 {
   "$comment": "กฎการแก้ไขโปรแกรม 'เก็บครบ' — ใช้ได้กับทุกคนและ AI ทุกตัว (Claude, ChatGPT/Codex, Gemini, Copilot, Cursor ฯลฯ) · อ่านไฟล์นี้ทั้งไฟล์ก่อนแก้ทุกครั้ง · กฎที่มี enforced_by ถูกตรวจจริงโดย tools/check-rules.sh (git hook ในเครื่อง + GitHub Actions) ละเมิดแล้ว commit/push/deploy จะไม่ผ่าน · ขั้นตอนและคำสั่งละเอียดดู ai-update-guide.json",
-  "rules_version": 2,
+  "rules_version": 3,
   "repo": {
     "url": "https://github.com/forwrketps01-crypto/kepkrob",
     "clone_url": "https://github.com/forwrketps01-crypto/kepkrob.git",
@@ -80,6 +80,7 @@
       "title": "ห้ามทำข้อมูลผู้ใช้หาย",
       "must": [
         "ข้อมูลแต่ละบัญชีเข้ารหัสแยกกัน (js/vault.js): registry 'kepkrob_accounts_v1', ข้อมูลรายการ 'kepkrob_vault_v1_<userId>', สลิปใน IndexedDB 'kepkrob_slips_db' / 'slips' เป็นระเบียน {id: '<owner>:<slipId>', sid, owner, listId, memberId, size, enc} — ห้ามเปลี่ยนชื่อ key / รูปแบบเหล่านี้",
+        "registry แต่ละบัญชีมี role ('admin' | 'user') — บัญชีแรกเป็น admin, admin เท่านั้นสร้าง/ลบ/เปลี่ยนสิทธิ์บัญชีอื่น, เจ้าของลบบัญชีตัวเองได้เมื่อใส่รหัสผ่านถูก, ต้องเหลือ admin ≥ 1 คนเสมอ (Vault.ensureRoles แปลง registry จาก v2.0.0 ให้) — ห้ามเพิ่มทางสร้างบัญชีจากหน้าเข้าสู่ระบบเมื่อมีบัญชีแล้ว",
         "'kepkrob_state_v1' และสลิปที่ไม่มี owner = ข้อมูลเดิมก่อนมีระบบบัญชี ใช้เพื่อย้ายเข้าบัญชีเท่านั้น (js/auth.js migrateLegacy) ห้ามลบตรรกะการย้ายข้อมูลนี้",
         "ห้ามเขียนข้อมูลผู้ใช้แบบไม่เข้ารหัสลง localStorage / IndexedDB ระหว่างที่ยังไม่ได้เข้าสู่ระบบ หรือหลังเข้าสู่ระบบแล้ว",
         "ห้ามลดความแข็งแรงของการเข้ารหัส: PBKDF2-SHA256 ≥ 600,000 รอบ, AES-GCM 256, IV สุ่มใหม่ทุกครั้ง, AAD ผูกกับผู้ใช้ — ห้ามเก็บรหัสผ่านหรือ hash ของรหัสผ่าน",
@@ -96,7 +97,8 @@
         "ห้าม inline <script>, onclick=, eval, new Function (CSP script-src 'self' บล็อก)",
         "ห้ามเพิ่มโดเมนใน CSP (index.html) โดยไม่ได้รับอนุมัติ · api.github.com / raw.githubusercontent.com มีไว้เช็คเวอร์ชันเท่านั้น",
         "ห้าม commit secrets / token / รหัสผ่าน / ข้อมูลส่วนตัว",
-        "แก้ js/vault.js / js/auth.js / ส่วนเก็บข้อมูลใน js/storage.js ต้องรัน security review และทดสอบ: สร้างบัญชี, รหัสผิด/ถูก, เปลี่ยนรหัส, ลบบัญชี, ผู้ใช้อื่นอ่านข้อมูลกันไม่ได้, ข้อมูลใน storage เป็น ciphertext"
+        "แก้ js/vault.js / js/auth.js / ส่วนเก็บข้อมูลใน js/storage.js ต้องรัน security review และทดสอบ: ตั้งค่าครั้งแรก (admin), admin เพิ่ม/ลบผู้ใช้, ผู้ใช้ทั่วไปสร้าง/ลบบัญชีคนอื่นไม่ได้, หน้าเข้าสู่ระบบไม่แสดงรายชื่อผู้ใช้และแจ้งผิดแบบรวม ('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'), รหัสผิด/ถูก, เปลี่ยนรหัส, ลบบัญชีตัวเองด้วยรหัสผ่าน, ผู้ใช้อื่นอ่านข้อมูลกันไม่ได้, ข้อมูลใน storage เป็น ciphertext",
+        "สิทธิ์ admin ตรวจฝั่งเบราว์เซอร์เท่านั้น (ไม่มีเซิร์ฟเวอร์) — ความลับของข้อมูลต้องพึ่งการเข้ารหัสด้วยรหัสผ่านของแต่ละบัญชี ห้ามออกแบบให้ admin ถอดรหัสข้อมูลของผู้อื่นได้"
       ]
     },
     {

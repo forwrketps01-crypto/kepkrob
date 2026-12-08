@@ -1,6 +1,6 @@
 {
   "$comment": "คู่มือขั้นตอนสำหรับ AI ทุกตัวที่จะแก้โปรแกรม 'เก็บครบ' — กฎที่ต้องทำตามอยู่ใน program-rules.json (อ่านก่อนไฟล์นี้) · ไฟล์นี้บอกขั้นตอนและคำสั่ง: before_update → while_editing → publish → verify_after_publish",
-  "guide_version": 2,
+  "guide_version": 3,
   "project": {
     "name": "เก็บครบ (KepKrob)",
     "description": "โปรแกรมเช็คลิสต์คนจ่ายเงิน หารค่าใช้จ่าย สร้าง QR พร้อมเพย์ เก็บสลิป — เว็บ static (HTML/CSS/JS ล้วน) ไม่มี build step ไม่มีเซิร์ฟเวอร์ ข้อมูลผู้ใช้อยู่ในเบราว์เซอร์ของเครื่องผู้ใช้",
@@ -115,8 +115,8 @@
     ".githooks/": "git hook: pre-commit (R1 ต้องไม่เก่ากว่า GitHub) และ pre-push (R1/R2/R3)",
     "CLAUDE.md / AGENTS.md / GEMINI.md / .github/copilot-instructions.md": "ตัวชี้ให้ AI แต่ละเจ้า (Claude / Codex, Cursor ฯลฯ / Gemini / Copilot) อ่าน program-rules.json และไฟล์นี้ก่อนทำงาน — เนื้อหาเหมือนกันทุกไฟล์",
     "edit-from-anywhere.json": "วิธีแก้จากแหล่งอื่น (เครื่องใหม่ / คนอื่น / AI cloud / เว็บ GitHub) + จองงานใน Issues + ส่งต่องานค้างผ่าน branch wip/",
-    "js/vault.js": "บัญชีผู้ใช้หลายคน + เข้ารหัส (WebCrypto: PBKDF2-SHA256 600k → KEK ห่อ DEK AES-GCM 256) — registry, unlock, changePassword, removeUser, saveStateJson, sealRecord/openRecord",
-    "js/auth.js": "หน้าเข้าสู่ระบบ / สร้างบัญชี / ลบบัญชี / ย้ายข้อมูลเดิม / เปลี่ยนรหัสผ่าน / ออกจากระบบ / ล็อกอัตโนมัติเมื่อไม่ใช้งาน 30 นาที · KepKrobAuth.onUnlock(fn) ให้ app.js เริ่มหลังเข้าสู่ระบบ"
+    "js/vault.js": "บัญชีผู้ใช้หลายคน + เข้ารหัส (WebCrypto: PBKDF2-SHA256 600k → KEK ห่อ DEK AES-GCM 256) — registry (role admin/user), createUser (admin เท่านั้นหลังบัญชีแรก), unlockByName, verifyPassword, changePassword, removeUser/setRole (ตรวจสิทธิ์), ensureRoles, saveStateJson, sealRecord/openRecord",
+    "js/auth.js": "หน้าเข้าสู่ระบบ (พิมพ์ชื่อ + รหัสผ่าน ไม่แสดงรายชื่อ) / ตั้งค่าครั้งแรกสร้าง admin / จัดการผู้ใช้ (admin) / บัญชีของฉัน: เปลี่ยนรหัสผ่าน + ลบบัญชีตัวเอง / ย้ายข้อมูลเดิม / เปลี่ยนรหัสผ่าน / ออกจากระบบ / ล็อกอัตโนมัติเมื่อไม่ใช้งาน 30 นาที · KepKrobAuth.onUnlock(fn) ให้ app.js เริ่มหลังเข้าสู่ระบบ"
   },
   "rules": {
     "$comment": "กฎทั้งหมดย้ายไปที่ program-rules.json (R0–R9) ซึ่งถูกตรวจจริงโดย tools/check-rules.sh ผ่าน .githooks (pre-commit, pre-push) และงาน check-rules ใน GitHub Actions",

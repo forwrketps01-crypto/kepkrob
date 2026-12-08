@@ -6,6 +6,10 @@
  *   ข้อมูลรายการ / รูปสลิป เข้ารหัสด้วย DEK (IV สุ่ม 12 ไบต์ทุกครั้ง + AAD ผูกกับผู้ใช้และชนิดข้อมูล)
  * ไม่เก็บรหัสผ่านหรือ hash ของรหัสผ่านไว้ที่ใด — ตรวจรหัสผ่านโดยการแกะ DEK (GCM ตรวจความถูกต้องให้)
  * ลืมรหัสผ่าน = กู้ข้อมูลไม่ได้ (ตั้งใจ) ต้องใช้ไฟล์สำรอง
+ *
+ * บทบาท: บัญชีแรกของเครื่อง = admin · admin เป็นผู้สร้าง/ลบบัญชีอื่น (ทำใน js/auth.js)
+ * ข้อจำกัด: ไม่มีเซิร์ฟเวอร์ — สิทธิ์ admin ตรวจในเบราว์เซอร์ กันผู้ใช้ทั่วไปได้ แต่คนที่เปิด DevTools ข้ามได้
+ *           (แต่ถึงข้ามได้ก็ถอดรหัสข้อมูลของบัญชีอื่นไม่ได้)
  */
 (function (root) {
   'use strict';
@@ -20,7 +24,7 @@
   var enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
   var dec = typeof TextDecoder !== 'undefined' ? new TextDecoder() : null;
 
-  var session = null; // { userId, name, key: CryptoKey(DEK, non-extractable), stateJson: string|null }
+  var session = null; // { userId, name, role, key: CryptoKey(DEK, non-extractable), stateJson: string|null }
 
   // ---------- helpers ----------
   function b64(buf) {
@@ -72,11 +76,39 @@
     for (var i = 0; i < reg.users.length; i++) if (reg.users[i].id === userId) return reg.users[i];
     return null;
   }
+  function findUserByName(reg, name) {
+    var lower = normName(name).toLowerCase();
+    for (var i = 0; i < reg.users.length; i++) if (reg.users[i].name.toLowerCase() === lower) return reg.users[i];
+    return null;
+  }
+
+  // บัญชีจาก v2.0.0 ยังไม่มี role → บัญชีที่สร้างก่อนสุดเป็น admin ที่เหลือเป็น user
+  function ensureRoles() {
+    var reg = readRegistry();
+    if (!reg.users.length) return;
+    var changed = false;
+    var hasAdmin = reg.users.some(function (u) { return u.role === 'admin'; });
+    if (!hasAdmin) {
+      var oldest = reg.users.slice().sort(function (a, b) {
+        return String(a.createdAt).localeCompare(String(b.createdAt));
+      })[0];
+      oldest.role = 'admin';
+      changed = true;
+    }
+    reg.users.forEach(function (u) {
+      if (u.role !== 'admin' && u.role !== 'user') { u.role = 'user'; changed = true; }
+    });
+    if (changed) writeRegistry(reg);
+  }
 
   function listUsers() {
     return readRegistry().users.map(function (u) {
-      return { id: u.id, name: u.name, createdAt: u.createdAt };
+      return { id: u.id, name: u.name, role: u.role || 'user', createdAt: u.createdAt };
     });
+  }
+  function hasUsers() { return readRegistry().users.length > 0; }
+  function adminCount() {
+    return readRegistry().users.filter(function (u) { return u.role === 'admin'; }).length;
   }
 
   function validateNewAccount(name, password) {
@@ -134,8 +166,27 @@
       .then(function (pt) { return dec.decode(pt); });
   }
 
+  // อ่านสิทธิ์ล่าสุดจาก registry ทุกครั้ง (กันกรณีอีกแท็บยกเลิก admin / ลบบัญชีนี้ไปแล้ว)
+  function liveSession() {
+    if (!session) return null;
+    var u = findUser(readRegistry(), session.userId);
+    if (!u) { session = null; return null; }
+    session.role = u.role || 'user';
+    return session;
+  }
+
   // ---------- บัญชี ----------
-  function createUser(name, password) {
+  // opts.asSession (ค่าเริ่มต้น true) = เข้าสู่ระบบเป็นบัญชีนี้ทันที · false = admin สร้างให้คนอื่น
+  // บัญชีแรกของเครื่องเป็น admin เสมอ · บัญชีต่อไปต้องสร้างโดย admin ที่เข้าสู่ระบบอยู่
+  function createUser(name, password, opts) {
+    opts = opts || {};
+    var asSession = opts.asSession !== false;
+    var first = !hasUsers();
+    var live = liveSession();
+    if (!first && !(live && live.role === 'admin')) {
+      return Promise.reject(new Error('เฉพาะผู้ดูแล (admin) เท่านั้นที่สร้างบัญชีได้'));
+    }
+    var role = first ? 'admin' : (opts.role === 'admin' ? 'admin' : 'user');
     if (!isSupported()) return Promise.reject(new Error('เบราว์เซอร์นี้ไม่รองรับการเข้ารหัส'));
     var err = validateNewAccount(name, password);
     if (err) return Promise.reject(new Error(err));
@@ -153,20 +204,43 @@
       var user = {
         id: userId,
         name: name,
+        role: role,
+        createdBy: session ? session.userId : null,
         createdAt: new Date().toISOString(),
         kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: PBKDF2_ITERATIONS, salt: b64(salt) },
         wrap: wrap
       };
       reg.users.push(user);
       writeRegistry(reg);
+      if (!asSession) return { id: userId, name: name, role: role };
       // เซสชันใช้กุญแจแบบ export ไม่ได้ (สำเนาที่ export ได้ใช้แค่ตอนห่อ แล้วทิ้ง)
       return subtle.exportKey('raw', dek).then(function (raw) {
         return subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
       }).then(function (key) {
-        session = { userId: userId, name: name, key: key, stateJson: null };
-        return { id: userId, name: name };
+        session = { userId: userId, name: name, role: role, key: key, stateJson: null };
+        return { id: userId, name: name, role: role };
       });
     });
+  }
+
+  // เข้าสู่ระบบด้วยชื่อผู้ใช้ — คืน true = เข้าได้, false = ชื่อหรือรหัสผ่านไม่ถูกต้อง (ไม่บอกว่าผิดอันไหน)
+  function unlockByName(name, password) {
+    if (!isSupported()) return Promise.reject(new Error('เบราว์เซอร์นี้ไม่รองรับการเข้ารหัส'));
+    var user = findUserByName(readRegistry(), name);
+    if (!user) {
+      // ใช้เวลาเท่ากับกรณีมีชื่อจริง เพื่อไม่ให้เดาได้ว่ามีชื่อผู้ใช้นี้หรือไม่
+      return deriveKek(String(password || ''), randomBytes(16), PBKDF2_ITERATIONS).then(function () { return false; });
+    }
+    return unlock(user.id, password);
+  }
+
+  // ตรวจรหัสผ่านโดยไม่เปลี่ยนเซสชัน
+  function verifyPassword(userId, password) {
+    var user = findUser(readRegistry(), userId);
+    if (!user) return Promise.resolve(false);
+    return deriveKek(String(password || ''), unb64(user.kdf.salt), user.kdf.iterations).then(function (kek) {
+      return unwrapDek(user, kek, false);
+    }).then(function () { return true; }, function () { return false; });
   }
 
   // คืน true = เข้าได้, false = รหัสผ่านผิด
@@ -183,7 +257,7 @@
       if (!raw) return null;
       return decryptText(key, JSON.parse(raw), aad('state', userId));
     }).then(function (stateJson) {
-      session = { userId: userId, name: user.name, key: key, stateJson: stateJson };
+      session = { userId: userId, name: user.name, role: user.role || 'user', key: key, stateJson: stateJson };
       return true;
     }, function (e) {
       if (key) throw new Error('ข้อมูลของบัญชีนี้เสียหาย ถอดรหัสไม่ได้');
@@ -220,12 +294,47 @@
   }
 
   // ลบบัญชี + ข้อมูลรายการ (ข้อมูลสลิปลบโดย Store.slips.purgeOwner)
-  function removeUser(userId) {
+  // ตรวจสิทธิ์ก่อนลบ (เรียกก่อนลบสลิปได้) — คืน registry หรือ null ถ้าไม่มีบัญชีนี้ · ไม่มีสิทธิ์ = throw
+  function checkCanRemove(userId) {
+    var live = liveSession();
+    if (!live || (live.role !== 'admin' && live.userId !== userId)) {
+      throw new Error('ไม่มีสิทธิ์ลบบัญชีนี้');
+    }
     var reg = readRegistry();
+    var target = findUser(reg, userId);
+    if (!target) return null;
+    var rest = reg.users.filter(function (u) { return u.id !== userId; });
+    if (target.role === 'admin' && rest.length && !rest.some(function (u) { return u.role === 'admin'; })) {
+      throw new Error('ต้องมีผู้ดูแล (admin) อย่างน้อย 1 คน — ตั้งคนอื่นเป็น admin ก่อน');
+    }
+    return reg;
+  }
+
+  // ลบได้เฉพาะ: เจ้าของบัญชี (auth.js ให้ใส่รหัสผ่านยืนยันก่อน) หรือ admin · ห้ามทำให้ไม่เหลือ admin ขณะยังมีบัญชีอื่น
+  function removeUser(userId) {
+    var reg = checkCanRemove(userId);
+    if (!reg) return;
     reg.users = reg.users.filter(function (u) { return u.id !== userId; });
     writeRegistry(reg);
     root.localStorage.removeItem(VAULT_PREFIX + userId);
     if (session && session.userId === userId) session = null;
+  }
+
+  // admin ตั้ง/ยกเลิกสิทธิ์ admin ของบัญชีอื่น (ต้องเหลือ admin อย่างน้อย 1 คน)
+  function setRole(userId, role) {
+    var live = liveSession();
+    if (!live || live.role !== 'admin') throw new Error('เฉพาะผู้ดูแล (admin) เท่านั้น');
+    if (role !== 'admin' && role !== 'user') throw new Error('สิทธิ์ไม่ถูกต้อง');
+    var reg = readRegistry();
+    var u = findUser(reg, userId);
+    if (!u) throw new Error('ไม่พบบัญชีนี้');
+    if (role === 'user' && u.role === 'admin' &&
+        reg.users.filter(function (x) { return x.role === 'admin'; }).length <= 1) {
+      throw new Error('ต้องมีผู้ดูแล (admin) อย่างน้อย 1 คน');
+    }
+    u.role = role;
+    writeRegistry(reg);
+    if (session.userId === userId) session.role = role;
   }
 
   // ---------- ข้อมูลของผู้ใช้ที่เข้าสู่ระบบ ----------
@@ -244,6 +353,7 @@
         writeScheduled = false;
         var j = pendingJson;
         return encryptText(s.key, j, aad('state', s.userId)).then(function (box) {
+          if (!findUser(readRegistry(), s.userId)) return; // บัญชีถูกลบระหว่างรอเขียน → ไม่เขียนทับคืน
           root.localStorage.setItem(VAULT_PREFIX + s.userId, JSON.stringify(box));
         });
       }).catch(function (e) { console.error('[KepKrob] บันทึกข้อมูลเข้ารหัสไม่สำเร็จ:', e); });
@@ -273,8 +383,16 @@
     unlock: unlock,
     changePassword: changePassword,
     removeUser: removeUser,
+    setRole: setRole,
+    ensureRoles: ensureRoles,
+    hasUsers: hasUsers,
+    adminCount: adminCount,
+    unlockByName: unlockByName,
+    verifyPassword: verifyPassword,
     isUnlocked: function () { return !!session; },
-    currentUser: function () { return session ? { id: session.userId, name: session.name } : null; },
+    isAdmin: function () { var l = liveSession(); return !!(l && l.role === 'admin'); },
+    checkCanRemove: function (userId) { checkCanRemove(userId); },
+    currentUser: function () { return session ? { id: session.userId, name: session.name, role: session.role } : null; },
     getStateJson: function () { return session ? session.stateJson : null; },
     saveStateJson: saveStateJson,
     flush: flush,
