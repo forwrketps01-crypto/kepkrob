@@ -978,9 +978,33 @@
     };
   }
 
-  // ---- localStorage persistence ----
+  // ---- Persistence ----
+  // เมื่อมี KepKrobVault (js/vault.js): ข้อมูลของผู้ใช้ที่เข้าสู่ระบบถูกเข้ารหัสแยกต่อบัญชี
+  // ห้ามเขียนข้อมูลแบบไม่เข้ารหัสระหว่างที่ยังไม่ได้เข้าสู่ระบบ
+  // STORAGE_KEY ('kepkrob_state_v1') = ข้อมูลเดิมก่อนมีระบบบัญชี (legacy) ใช้เพื่อย้ายเข้าบัญชีเท่านั้น
+
+  function vaultModule() { return root.KepKrobVault || null; }
+  function activeVault() {
+    var v = vaultModule();
+    return v && v.isUnlocked() ? v : null;
+  }
+  function currentOwner() {
+    var v = activeVault();
+    return v ? v.currentUser().id : null;
+  }
 
   function loadState() {
+    var v = activeVault();
+    if (v) {
+      var json = v.getStateJson();
+      if (!json) {
+        var fresh = createDemoState();
+        saveState(fresh);
+        return fresh;
+      }
+      try { return sanitizeState(JSON.parse(json)); } catch (err) { return createDemoState(); }
+    }
+    if (vaultModule()) return createDemoState(); // ยังไม่เข้าสู่ระบบ → ไม่อ่าน/เขียนอะไร
     try {
       var raw = root.localStorage && root.localStorage.getItem(STORAGE_KEY);
       if (!raw) {
@@ -996,6 +1020,9 @@
 
   function saveState(state) {
     try {
+      var v = activeVault();
+      if (v) return v.saveStateJson(JSON.stringify(state));
+      if (vaultModule()) return false;
       if (root.localStorage) {
         root.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         return true;
@@ -1006,9 +1033,28 @@
     return false;
   }
 
-  // ---- IndexedDB Slip Vault (with in-memory fallback) ----
+  // ข้อมูลเดิมที่ยังไม่เข้ารหัส (ก่อนมีระบบบัญชี)
+  var legacy = {
+    hasState: function () {
+      try { return !!(root.localStorage && root.localStorage.getItem(STORAGE_KEY)); } catch (e) { return false; }
+    },
+    readState: function () {
+      try {
+        var raw = root.localStorage.getItem(STORAGE_KEY);
+        return raw ? sanitizeState(JSON.parse(raw)) : null;
+      } catch (e) { return null; }
+    },
+    clearState: function () {
+      try { root.localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    }
+  };
 
-  var memorySlips = new Map();
+  // ---- IndexedDB Slip Vault (with in-memory fallback) ----
+  // ระเบียนที่เข้ารหัส: { id: '<owner>:<slipId>', sid: slipId, owner, listId, memberId, size, enc: {v, iv, ct} }
+  //   คีย์รวมรหัสบัญชี → สลิปของต่างบัญชีไม่มีทางชน/เขียนทับกัน
+  // ระเบียนเดิม (legacy): { id, listId, memberId, dataUrl, ... } ไม่มี owner/enc
+
+  var memorySlips = new Map(); // plaintext ของผู้ใช้ปัจจุบันเท่านั้น (หายเมื่อออกจากระบบ/โหลดหน้าใหม่)
   var dbPromise = null;
   var idbUnavailable = false;
 
@@ -1041,17 +1087,85 @@
     return dbPromise;
   }
 
-  function slipPut(record) {
-    memorySlips.set(record.id, record);
+  function idbPut(stored) {
     return openSlipDb().then(function (db) {
-      if (!db) return record;
+      if (!db) return;
       return new Promise(function (resolve, reject) {
         var tx = db.transaction(SLIP_STORE, 'readwrite');
-        tx.objectStore(SLIP_STORE).put(record);
-        tx.oncomplete = function () { resolve(record); };
+        tx.objectStore(SLIP_STORE).put(stored);
+        tx.oncomplete = function () { resolve(); };
         tx.onerror = function () { reject(tx.error); };
       });
     });
+  }
+
+  function idbGetAllRaw() {
+    return openSlipDb().then(function (db) {
+      if (!db) return [];
+      return new Promise(function (resolve) {
+        var tx = db.transaction(SLIP_STORE, 'readonly');
+        var req = tx.objectStore(SLIP_STORE).getAll();
+        req.onsuccess = function () { resolve(req.result || []); };
+        req.onerror = function () { resolve([]); };
+      });
+    });
+  }
+
+  function idbDeleteWhere(predicate) {
+    return openSlipDb().then(function (db) {
+      if (!db) return;
+      return new Promise(function (resolve) {
+        var tx = db.transaction(SLIP_STORE, 'readwrite');
+        var req = tx.objectStore(SLIP_STORE).openCursor();
+        req.onsuccess = function () {
+          var cur = req.result;
+          if (!cur) return;
+          if (predicate(cur.value)) cur.delete();
+          cur.continue();
+        };
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { resolve(); };
+      });
+    });
+  }
+
+  function isLegacyRecord(r) { return r && !r.enc && !r.owner; }
+  function slipIdOf(r) { return r.sid || r.id; }
+  function storeKey(owner, id) { return owner ? owner + ':' + id : id; }
+
+  // ระเบียนใน IndexedDB → ข้อมูลสลิปที่แอปใช้ (null ถ้าไม่ใช่ของผู้ใช้ปัจจุบัน)
+  function toPlain(stored) {
+    if (!stored) return Promise.resolve(null);
+    var v = activeVault();
+    if (!v) {
+      if (vaultModule()) return Promise.resolve(null);
+      return Promise.resolve(isLegacyRecord(stored) ? stored : null);
+    }
+    if (!stored.enc || stored.owner !== currentOwner()) return Promise.resolve(null);
+    var sid = slipIdOf(stored);
+    return v.openRecord('slip', sid, stored.enc).then(function (plain) {
+      plain.id = sid;
+      memorySlips.set(sid, plain);
+      return plain;
+    }, function () { return null; });
+  }
+
+  function slipPut(record) {
+    var v = activeVault();
+    if (!v && vaultModule()) return Promise.reject(new Error('ยังไม่ได้เข้าสู่ระบบ'));
+    memorySlips.set(record.id, record);
+    if (!v) return idbPut(record).then(function () { return record; });
+    return v.sealRecord('slip', record.id, record).then(function (box) {
+      return idbPut({
+        id: storeKey(currentOwner(), record.id),
+        sid: record.id,
+        owner: currentOwner(),
+        listId: record.listId,
+        memberId: record.memberId,
+        size: Number(record.size) || (record.dataUrl ? Math.round(record.dataUrl.length * 0.75) : 0),
+        enc: box
+      });
+    }).then(function () { return record; });
   }
 
   function slipGet(id) {
@@ -1062,14 +1176,11 @@
       if (!db) return null;
       return new Promise(function (resolve) {
         var tx = db.transaction(SLIP_STORE, 'readonly');
-        var req = tx.objectStore(SLIP_STORE).get(id);
-        req.onsuccess = function () {
-          if (req.result) memorySlips.set(id, req.result);
-          resolve(req.result || null);
-        };
+        var req = tx.objectStore(SLIP_STORE).get(storeKey(currentOwner(), id));
+        req.onsuccess = function () { resolve(req.result || null); };
         req.onerror = function () { resolve(null); };
       });
-    });
+    }).then(toPlain);
   }
 
   function slipGetMany(ids) {
@@ -1081,59 +1192,48 @@
 
   function slipDelete(id) {
     memorySlips.delete(id);
-    return openSlipDb().then(function (db) {
-      if (!db) return;
-      return new Promise(function (resolve) {
-        var tx = db.transaction(SLIP_STORE, 'readwrite');
-        tx.objectStore(SLIP_STORE).delete(id);
-        tx.oncomplete = function () { resolve(); };
-        tx.onerror = function () { resolve(); };
-      });
-    });
+    var owner = currentOwner();
+    return idbDeleteWhere(function (r) { return slipIdOf(r) === id && (owner ? r.owner === owner : isLegacyRecord(r)); });
   }
 
   function slipDeleteMany(ids) {
     if (!Array.isArray(ids) || ids.length === 0) return Promise.resolve();
     ids.forEach(function (id) { memorySlips.delete(id); });
-    return openSlipDb().then(function (db) {
-      if (!db) return;
-      return new Promise(function (resolve) {
-        var tx = db.transaction(SLIP_STORE, 'readwrite');
-        var store = tx.objectStore(SLIP_STORE);
-        ids.forEach(function (id) { store.delete(id); });
-        tx.oncomplete = function () { resolve(); };
-        tx.onerror = function () { resolve(); };
-      });
-    });
+    var set = new Set(ids);
+    var owner = currentOwner();
+    return idbDeleteWhere(function (r) { return set.has(slipIdOf(r)) && (owner ? r.owner === owner : isLegacyRecord(r)); });
   }
 
   function slipGetAll() {
-    return openSlipDb().then(function (db) {
-      if (!db) return Array.from(memorySlips.values());
-      return new Promise(function (resolve) {
-        var tx = db.transaction(SLIP_STORE, 'readonly');
-        var req = tx.objectStore(SLIP_STORE).getAll();
-        req.onsuccess = function () {
-          var list = req.result || [];
-          list.forEach(function (r) { memorySlips.set(r.id, r); });
-          resolve(list);
-        };
-        req.onerror = function () { resolve(Array.from(memorySlips.values())); };
-      });
+    if (idbUnavailable) return Promise.resolve(Array.from(memorySlips.values()));
+    return idbGetAllRaw().then(function (list) {
+      return Promise.all(list.map(toPlain));
+    }).then(function (arr) {
+      return arr.filter(Boolean);
     });
   }
 
+  // ลบสลิปของผู้ใช้ปัจจุบันเท่านั้น (ไม่แตะของบัญชีอื่น)
   function slipClearAll() {
     memorySlips.clear();
-    return openSlipDb().then(function (db) {
-      if (!db) return;
-      return new Promise(function (resolve) {
-        var tx = db.transaction(SLIP_STORE, 'readwrite');
-        tx.objectStore(SLIP_STORE).clear();
-        tx.oncomplete = function () { resolve(); };
-        tx.onerror = function () { resolve(); };
-      });
-    });
+    var owner = currentOwner();
+    if (!owner && vaultModule()) return Promise.resolve();
+    return idbDeleteWhere(function (r) { return owner ? r.owner === owner : isLegacyRecord(r); });
+  }
+
+  // ลบสลิปทั้งหมดของบัญชีที่ระบุ (ใช้ตอนลบบัญชี)
+  function slipPurgeOwner(ownerId) {
+    if (!ownerId) return Promise.resolve();
+    return idbDeleteWhere(function (r) { return r.owner === ownerId; });
+  }
+
+  // สลิปเดิมที่ยังไม่เข้ารหัส (ก่อนมีระบบบัญชี)
+  function slipLegacyAll() {
+    return idbGetAllRaw().then(function (list) { return list.filter(isLegacyRecord); });
+  }
+
+  function slipPurgeLegacy() {
+    return idbDeleteWhere(isLegacyRecord);
   }
 
   function slipStats() {
@@ -1240,6 +1340,7 @@
     createDemoState: createDemoState,
     loadState: loadState,
     saveState: saveState,
+    legacy: legacy,
     slips: {
       put: slipPut,
       get: slipGet,
@@ -1248,6 +1349,9 @@
       deleteMany: slipDeleteMany,
       getAll: slipGetAll,
       clearAll: slipClearAll,
+      purgeOwner: slipPurgeOwner,
+      legacyAll: slipLegacyAll,
+      purgeLegacy: slipPurgeLegacy,
       stats: slipStats,
       compress: compressSlipImage
     }

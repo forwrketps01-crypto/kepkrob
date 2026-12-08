@@ -23,7 +23,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="เก็บครบ">
 </head>
-<body>
+<body class="auth-locked">
   <!-- Inline SVG Icon Sprite (works 100% offline / file://) -->
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
     <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></symbol>
@@ -57,6 +57,86 @@
     <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
   </svg>
+
+  <!-- ===== หน้าเข้าสู่ระบบ (js/auth.js) ===== -->
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="auth-logo" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg></span>
+        <div>
+          <h1>เก็บครบ</h1>
+          <p>เช็คลิสต์คนจ่ายเงิน</p>
+        </div>
+      </div>
+
+      <form id="authLoginForm" class="auth-view" hidden novalidate>
+        <h2>เข้าสู่ระบบ</h2>
+        <div id="authUserList" class="auth-users" role="radiogroup" aria-label="เลือกผู้ใช้"></div>
+        <input type="text" id="authLoginName" name="username" autocomplete="username" class="visually-hidden" tabindex="-1" aria-hidden="true">
+        <div class="field">
+          <label for="authLoginPw">รหัสผ่าน</label>
+          <input type="password" id="authLoginPw" name="password" autocomplete="current-password" required>
+        </div>
+        <p id="authLoginErr" class="auth-error" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-block">เข้าสู่ระบบ</button>
+        <div class="auth-links">
+          <button type="button" id="btnAuthToCreate" class="auth-link">+ สร้างบัญชีใหม่</button>
+          <button type="button" id="btnAuthToDelete" class="auth-link is-danger">ลืมรหัสผ่าน / ลบบัญชี</button>
+        </div>
+      </form>
+
+      <form id="authCreateForm" class="auth-view" hidden novalidate>
+        <h2 id="authCreateTitle">สร้างบัญชีใหม่</h2>
+        <p id="authCreateIntro" class="auth-intro"></p>
+        <div class="field">
+          <label for="authNewName">ชื่อผู้ใช้</label>
+          <input type="text" id="authNewName" name="username" autocomplete="username" maxlength="30" required>
+        </div>
+        <div class="field">
+          <label for="authNewPw">รหัสผ่าน (อย่างน้อย 8 ตัวอักษร)</label>
+          <input type="password" id="authNewPw" name="new-password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <div class="field">
+          <label for="authNewPw2">ยืนยันรหัสผ่าน</label>
+          <input type="password" id="authNewPw2" autocomplete="new-password" minlength="8" required>
+        </div>
+        <p class="auth-warn"><strong>สำคัญ:</strong> ข้อมูลของบัญชีถูกเข้ารหัสด้วยรหัสผ่านนี้ <strong>ถ้าลืมรหัสผ่านจะกู้ข้อมูลคืนไม่ได้</strong> — ควรสำรองข้อมูลเป็นไฟล์ (เมนู สำรอง / ส่งออก) เป็นระยะ</p>
+        <p id="authCreateErr" class="auth-error" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-block">สร้างบัญชี</button>
+        <div class="auth-links">
+          <button type="button" id="btnAuthCreateBack" class="auth-link">← กลับไปเข้าสู่ระบบ</button>
+        </div>
+      </form>
+
+      <form id="authDeleteForm" class="auth-view" hidden novalidate>
+        <h2>ลบบัญชี</h2>
+        <p class="auth-intro">ลบบัญชี <strong id="authDelName"></strong> และข้อมูลทั้งหมดของบัญชีนี้ในเครื่องนี้ <strong>ถาวร กู้คืนไม่ได้</strong> — ใช้เมื่อลืมรหัสผ่าน ถ้ามีไฟล์สำรองไว้ สร้างบัญชีใหม่แล้วนำเข้าไฟล์สำรองได้</p>
+        <div class="field">
+          <label for="authDelConfirm">พิมพ์ชื่อผู้ใช้เพื่อยืนยัน</label>
+          <input type="text" id="authDelConfirm" autocomplete="off" required>
+        </div>
+        <p id="authDeleteErr" class="auth-error" role="alert"></p>
+        <button type="submit" class="btn btn-danger btn-block">ลบบัญชีถาวร</button>
+        <div class="auth-links">
+          <button type="button" id="btnAuthDeleteBack" class="auth-link">← ยกเลิก</button>
+        </div>
+      </form>
+
+      <div id="authMigrateView" class="auth-view" hidden>
+        <h2>พบข้อมูลเดิมที่ยังไม่เข้ารหัส</h2>
+        <p class="auth-intro">ในเครื่องนี้มีข้อมูลจากเวอร์ชันก่อนที่ยังไม่ได้อยู่ในบัญชีใด ต้องการย้ายเข้าบัญชีนี้ไหม? รายการเดิมจะถูกเพิ่มต่อจากรายการที่มีอยู่ แล้วเข้ารหัส</p>
+        <button type="button" id="btnMigrateYes" class="btn btn-primary btn-block">ย้ายเข้าบัญชีนี้</button>
+        <div class="auth-links">
+          <button type="button" id="btnMigrateLater" class="auth-link">ข้ามไปก่อน</button>
+        </div>
+      </div>
+
+      <div id="authUnsupported" class="auth-view" hidden>
+        <h2>เบราว์เซอร์นี้ใช้งานไม่ได้</h2>
+        <p class="auth-intro">ระบบบัญชีต้องใช้การเข้ารหัสของเบราว์เซอร์ (Web Crypto) — กรุณาเปิดด้วย Chrome / Edge / Safari / Firefox รุ่นใหม่ ผ่าน https:// หรือไฟล์ในเครื่อง</p>
+      </div>
+    </div>
+  </div>
 
   <div class="app-shell">
     <!-- Mobile backdrop -->
@@ -122,6 +202,13 @@
           <button type="button" id="btnOpenSettings" class="icon-btn" title="ตั้งค่าพร้อมเพย์หลัก" aria-label="ตั้งค่าพร้อมเพย์หลัก">
             <svg class="ic"><use href="#i-settings"/></svg>
           </button>
+        </div>
+        <div class="account-bar">
+          <span class="account-who"><svg class="ic"><use href="#i-users"/></svg> <span id="accountName"></span></span>
+          <div class="account-btns">
+            <button type="button" id="btnChangePw" class="btn btn-ghost btn-sm">เปลี่ยนรหัสผ่าน</button>
+            <button type="button" id="btnLogout" class="btn btn-ghost btn-sm">ออกจากระบบ</button>
+          </div>
         </div>
         <div class="upd-footer">
           <div class="upd-footer-ver">
@@ -836,6 +923,37 @@
     </div>
   </div>
 
+  <!-- Change Password Modal (js/auth.js) -->
+  <div class="modal-backdrop" id="modalAccount" hidden role="dialog" aria-modal="true" aria-labelledby="modalAccountTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalAccountTitle">เปลี่ยนรหัสผ่าน</h3>
+        <button type="button" class="icon-btn modal-close" data-close="modalAccount" aria-label="ปิด"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <form id="formChangePw" class="modal-form" novalidate>
+        <div class="modal-body">
+          <div class="field">
+            <label for="chpwOld">รหัสผ่านเดิม</label>
+            <input type="password" id="chpwOld" autocomplete="current-password" required>
+          </div>
+          <div class="field">
+            <label for="chpwNew">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label>
+            <input type="password" id="chpwNew" autocomplete="new-password" minlength="8" required>
+          </div>
+          <div class="field">
+            <label for="chpwNew2">ยืนยันรหัสผ่านใหม่</label>
+            <input type="password" id="chpwNew2" autocomplete="new-password" minlength="8" required>
+          </div>
+          <p id="chpwMsg" class="auth-error" role="alert"></p>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close="modalAccount">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary">เปลี่ยนรหัสผ่าน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Update Program Modal -->
   <div class="modal-backdrop" id="modalUpdate" hidden role="dialog" aria-modal="true" aria-labelledby="modalUpdateTitle">
     <div class="modal">
@@ -1024,7 +1142,9 @@
   <!-- Plain scripts (no type="module" so file:// double-click works without CORS issues) -->
   <script defer src="js/qrcode.js"></script>
   <script defer src="js/promptpay.js"></script>
+  <script defer src="js/vault.js"></script>
   <script defer src="js/storage.js"></script>
+  <script defer src="js/auth.js"></script>
   <script defer src="js/app.js"></script>
   <script defer src="js/version.js"></script>
   <script defer src="js/pwa.js"></script>

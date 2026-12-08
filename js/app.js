@@ -4,6 +4,9 @@
 (function () {
   'use strict';
 
+  // เริ่มแอปหลังเข้าสู่ระบบสำเร็จเท่านั้น (js/auth.js) — ข้อมูลของแต่ละบัญชีถูกถอดรหัสตอนเข้าสู่ระบบ
+  function startApp() {
+
   var Store = window.PayListStore;
   var PromptPay = window.PayListPromptPay;
   var QR = window.PayListQR;
@@ -1905,7 +1908,7 @@
   function handleFactoryReset() {
     showConfirm({
       title: 'ล้างข้อมูลทั้งหมด?',
-      message: 'ทุกรายการ รายชื่อ ประวัติการจ่าย และรูปสลิปทั้งหมดจะถูกลบออกจากเบราว์เซอร์นี้ทันที แนะนำให้สำรองเป็นไฟล์ JSON ก่อน',
+      message: 'ทุกรายการ รายชื่อ ประวัติการจ่าย และรูปสลิปทั้งหมดของบัญชีนี้จะถูกลบทันที (บัญชีอื่นในเครื่องไม่ได้รับผลกระทบ) แนะนำให้สำรองเป็นไฟล์ JSON ก่อน',
       okText: 'ล้างทั้งหมด'
     }).then(function (ok) {
       if (!ok) return;
@@ -2444,4 +2447,8 @@
   applyTheme(state.settings.theme);
   bindEvents();
   renderAll();
+  } // end startApp
+
+  if (window.KepKrobAuth) window.KepKrobAuth.onUnlock(startApp);
+  else startApp();
 })();

@@ -94,8 +94,8 @@
   "file_map": {
     "index.html": "โครงหน้าจอทั้งหมด, SVG icon sprite (<symbol id='i-...'>), modal ทุกตัว, CSP ใน <meta http-equiv='Content-Security-Policy'>, ลำดับ <script defer>",
     "styles.css": "สไตล์ทั้งหมด · ใช้ตัวแปร CSS ใน :root และ [data-theme='dark'] (เช่น --brand, --surface, --text) — ห้าม hard-code สีใหม่ถ้ามีตัวแปรอยู่แล้ว",
-    "js/app.js": "ตรรกะหน้าจอทั้งหมด, event handlers, openModal/closeModal, ปุ่ม data-close ปิด modal ได้อัตโนมัติ",
-    "js/storage.js": "ชั้นข้อมูล (window.PayListStore): localStorage + IndexedDB สำหรับสลิป, ฟังก์ชันช่วย (escapeHtml, formatMoney, uid) — แก้ด้วยความระวังสูงสุด ดู rules.data_safety",
+    "js/app.js": "ตรรกะหน้าจอทั้งหมด (อยู่ใน startApp() ซึ่งเรียกหลังเข้าสู่ระบบ), event handlers, openModal/closeModal, ปุ่ม data-close ปิด modal ได้อัตโนมัติ",
+    "js/storage.js": "ชั้นข้อมูล (window.PayListStore): loadState/saveState + สลิป — เมื่อเข้าสู่ระบบแล้วอ่าน/เขียนผ่าน KepKrobVault แบบเข้ารหัสแยกต่อบัญชี, Store.legacy = ข้อมูลเดิมก่อนมีบัญชี — แก้ด้วยความระวังสูงสุด ดู program-rules.json R4",
     "js/promptpay.js": "สร้าง payload QR พร้อมเพย์ (EMVCo + CRC16)",
     "js/qrcode.js": "ไลบรารีวาด QR code (ไม่มี dependency ภายนอก)",
     "js/version.js": "เลขเวอร์ชันปัจจุบัน + notes (window.KEPKROB_VERSION) — แหล่งความจริงเดียวของเวอร์ชัน",
@@ -114,7 +114,9 @@
     "tools/check-rules.sh": "สคริปต์ตรวจกฎ (pre-commit / pre-push / ci) — อ่าน program_files_regex จาก program-rules.json",
     ".githooks/": "git hook: pre-commit (R1 ต้องไม่เก่ากว่า GitHub) และ pre-push (R1/R2/R3)",
     "CLAUDE.md / AGENTS.md / GEMINI.md / .github/copilot-instructions.md": "ตัวชี้ให้ AI แต่ละเจ้า (Claude / Codex, Cursor ฯลฯ / Gemini / Copilot) อ่าน program-rules.json และไฟล์นี้ก่อนทำงาน — เนื้อหาเหมือนกันทุกไฟล์",
-    "edit-from-anywhere.json": "วิธีแก้จากแหล่งอื่น (เครื่องใหม่ / คนอื่น / AI cloud / เว็บ GitHub) + จองงานใน Issues + ส่งต่องานค้างผ่าน branch wip/"
+    "edit-from-anywhere.json": "วิธีแก้จากแหล่งอื่น (เครื่องใหม่ / คนอื่น / AI cloud / เว็บ GitHub) + จองงานใน Issues + ส่งต่องานค้างผ่าน branch wip/",
+    "js/vault.js": "บัญชีผู้ใช้หลายคน + เข้ารหัส (WebCrypto: PBKDF2-SHA256 600k → KEK ห่อ DEK AES-GCM 256) — registry, unlock, changePassword, removeUser, saveStateJson, sealRecord/openRecord",
+    "js/auth.js": "หน้าเข้าสู่ระบบ / สร้างบัญชี / ลบบัญชี / ย้ายข้อมูลเดิม / เปลี่ยนรหัสผ่าน / ออกจากระบบ / ล็อกอัตโนมัติเมื่อไม่ใช้งาน 30 นาที · KepKrobAuth.onUnlock(fn) ให้ app.js เริ่มหลังเข้าสู่ระบบ"
   },
   "rules": {
     "$comment": "กฎทั้งหมดย้ายไปที่ program-rules.json (R0–R9) ซึ่งถูกตรวจจริงโดย tools/check-rules.sh ผ่าน .githooks (pre-commit, pre-push) และงาน check-rules ใน GitHub Actions",
