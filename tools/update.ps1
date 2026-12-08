@@ -46,6 +46,8 @@ function Test-Prerequisites {
         Write-Host  '      ให้ดาวน์โหลดโปรแกรมด้วยคำสั่ง git clone ตามคู่มือ CONTRIBUTING.md'
         return $false
     }
+    # R0: เปิดระบบตรวจกฎ (program-rules.json) ในเครื่องนี้
+    Invoke-Git config core.hooksPath .githooks | Out-Null
     $name  = Invoke-Git config user.name
     $email = Invoke-Git config user.email
     if (-not $name -or -not $email) {

@@ -1,0 +1,124 @@
+{
+  "$comment": "กฎการแก้ไขโปรแกรม 'เก็บครบ' — ใช้ได้กับทุกคนและ AI ทุกตัว (Claude, ChatGPT/Codex, Gemini, Copilot, Cursor ฯลฯ) · อ่านไฟล์นี้ทั้งไฟล์ก่อนแก้ทุกครั้ง · กฎที่มี enforced_by ถูกตรวจจริงโดย tools/check-rules.sh (git hook ในเครื่อง + GitHub Actions) ละเมิดแล้ว commit/push/deploy จะไม่ผ่าน · ขั้นตอนและคำสั่งละเอียดดู ai-update-guide.json",
+  "rules_version": 1,
+
+  "repo": {
+    "url": "https://github.com/forwrketps01-crypto/kepkrob",
+    "clone_url": "https://github.com/forwrketps01-crypto/kepkrob.git",
+    "remote": "origin",
+    "branch": "main",
+    "site_url": "https://forwrketps01-crypto.github.io/kepkrob/",
+    "releases_url": "https://github.com/forwrketps01-crypto/kepkrob/releases"
+  },
+
+  "program_files_regex": "^(index\\.html|styles\\.css|sw\\.js|manifest\\.webmanifest|js/|icons/)",
+  "program_files_note": "ไฟล์ที่ตรงกับ regex นี้ = ไฟล์โปรแกรมที่ขึ้นเว็บ แก้แล้วต้องออกเวอร์ชันใหม่ (R3) · ไฟล์อื่น (*.md, *.json ในโฟลเดอร์หลัก, tools/, .github/, *.bat) = เอกสาร/เครื่องมือ ไม่บังคับออกเวอร์ชัน · tools/check-rules.sh อ่านค่านี้จากไฟล์นี้โดยตรง",
+
+  "version": {
+    "file": "js/version.js",
+    "format": "X.Y.Z (semver) ในบรรทัด version: 'X.Y.Z'",
+    "bump": {
+      "patch": "แก้บั๊ก / ปรับเล็กน้อย → X.Y.(Z+1)",
+      "minor": "เพิ่มความสามารถใหม่ → X.(Y+1).0",
+      "major": "เปลี่ยนแปลงใหญ่ / เปลี่ยนโครงสร้างข้อมูล → (X+1).0.0"
+    },
+    "changelog_file": "CHANGELOG.md",
+    "changelog_heading": "## vX.Y.Z — YYYY-MM-DD (ชื่อผู้แก้)",
+    "tag": "vX.Y.Z (annotated: git tag -a vX.Y.Z -m vX.Y.Z)",
+    "release": "สร้างอัตโนมัติโดย .github/workflows/deploy-pages.yml เมื่อ push เวอร์ชันใหม่เข้า main"
+  },
+
+  "rules": [
+    {
+      "id": "R0",
+      "title": "เปิดระบบตรวจกฎในเครื่อง",
+      "must": "หลัง clone ทุกครั้ง รัน: git config core.hooksPath .githooks (UPDATE.bat และ OPEN-KEPKROB.bat ตั้งให้อัตโนมัติ)",
+      "check": "git config core.hooksPath → ต้องได้ .githooks",
+      "enforced_by": ["tools/update.ps1", "OPEN-KEPKROB.bat"]
+    },
+    {
+      "id": "R1",
+      "title": "ต้องอ่าน Repo ก่อนแก้เสมอ",
+      "must": [
+        "git fetch origin --tags แล้วตรวจว่าโค้ดในเครื่องไม่เก่ากว่า origin/main (git rev-list --count HEAD..origin/main ต้องเป็น 0) — ถ้าเก่ากว่า ให้ git pull --rebase --autostash origin main ก่อน",
+        "เทียบเวอร์ชัน js/version.js ในเครื่องกับ git show origin/main:js/version.js",
+        "อ่าน CHANGELOG.md (อย่างน้อย 3 เวอร์ชันบนสุด) และ git log --oneline -10 เพื่อรู้ว่าคนก่อนหน้าแก้อะไร",
+        "อ่านไฟล์ที่จะแก้ (ส่วนที่เกี่ยวข้องทั้งหมด) ก่อนแก้ ห้ามแก้จากการเดา"
+      ],
+      "enforced_by": ["git pre-commit: fetch แล้วบล็อก commit ถ้าเครื่องเก่ากว่า origin/main", "git pre-push: บล็อกถ้า origin/main มี commit ที่เครื่องยังไม่มี"]
+    },
+    {
+      "id": "R2",
+      "title": "ห้ามทับงานคนอื่น",
+      "must": [
+        "ห้าม git push --force / --force-with-lease เข้า main, ห้ามแก้ประวัติที่ push แล้ว, ห้ามลบ tag หรือ Release",
+        "ถ้า pull แล้ว conflict: git rebase --abort แล้วหยุด แจ้งผู้ใช้ — ห้ามแก้ conflict เองโดยไม่ถาม",
+        "ถ้ามีไฟล์ค้างแก้ในเครื่องที่ตัวเองไม่ได้ทำ ให้ถามผู้ใช้ก่อน ห้ามทิ้งหรือ commit แทน"
+      ],
+      "enforced_by": ["git pre-push (ต้อง fast-forward จาก origin/main)"]
+    },
+    {
+      "id": "R3",
+      "title": "แก้โปรแกรมทุกครั้งต้องออกเวอร์ชันใหม่",
+      "must": [
+        "ถ้าแก้ไฟล์ที่ตรงกับ program_files_regex → เพิ่มเลขใน js/version.js ให้มากกว่าใน origin/main และแก้ date + notes (ภาษาไทยที่ผู้ใช้ทั่วไปเข้าใจ — ทุกคนจะเห็นในแอปและใน Release)",
+        "เพิ่มหัวข้อ '## vX.Y.Z — ...' ไว้บนสุดของ CHANGELOG.md",
+        "สร้าง tag vX.Y.Z แล้ว push พร้อม --follow-tags",
+        "หลัง push ตรวจว่า deploy ผ่าน (gh run list) และมี Release (gh release view vX.Y.Z)"
+      ],
+      "enforced_by": ["git pre-push: บล็อกถ้าแก้ไฟล์โปรแกรมแต่เวอร์ชันไม่เพิ่ม / ไม่มีใน CHANGELOG / ไม่มี tag", "GitHub Actions: งาน check-rules ไม่ผ่าน = ไม่ deploy"]
+    },
+    {
+      "id": "R4",
+      "title": "ห้ามทำข้อมูลผู้ใช้หาย",
+      "must": [
+        "ห้ามเปลี่ยนชื่อ localStorage key 'kepkrob_state_v1', IndexedDB 'kepkrob_slips_db', object store 'slips'",
+        "เปลี่ยนโครงสร้างข้อมูลได้เฉพาะเมื่อผู้ใช้อนุมัติ: เพิ่ม SCHEMA_VERSION ใน js/storage.js + เขียน migration ให้อ่านข้อมูลเก่าได้ + ไฟล์สำรอง JSON เก่ายังนำเข้าได้ + ออกเวอร์ชันแบบ major",
+        "ห้ามเพิ่มโค้ดที่ส่งข้อมูลผู้ใช้ออกนอกเครื่อง"
+      ]
+    },
+    {
+      "id": "R5",
+      "title": "ความปลอดภัย",
+      "must": [
+        "ข้อความจากผู้ใช้ที่ใส่ innerHTML ต้องผ่าน Store.escapeHtml() หรือใช้ textContent",
+        "ห้าม inline <script>, onclick=, eval, new Function (CSP script-src 'self' บล็อก)",
+        "ห้ามเพิ่มโดเมนใน CSP (index.html) โดยไม่ได้รับอนุมัติ · api.github.com / raw.githubusercontent.com มีไว้เช็คเวอร์ชันเท่านั้น",
+        "ห้าม commit secrets / token / รหัสผ่าน / ข้อมูลส่วนตัว"
+      ]
+    },
+    {
+      "id": "R6",
+      "title": "ให้ PWA และการ deploy ยังทำงาน",
+      "must": [
+        "เพิ่มไฟล์ที่แอปใช้ → เพิ่มใน APP_SHELL ของ sw.js และ (ถ้าอยู่นอก js/ icons/) ในบรรทัด cp ของ .github/workflows/deploy-pages.yml",
+        "ห้ามแก้ CACHE_VERSION ใน sw.js เอง · ห้าม commit version.json (workflow สร้างให้)",
+        "ไม่มี build step / npm — ห้ามเพิ่ม dependency โดยไม่ถาม"
+      ]
+    },
+    {
+      "id": "R7",
+      "title": "ทดสอบก่อนส่ง",
+      "must": [
+        "เปิด python -m http.server 8080 แล้วตรวจ http://localhost:8080/ — ไม่มี error ใน console ไม่มี 'Refused to' (CSP) ฟีเจอร์ที่แก้ใช้ได้ทั้งธีมสว่าง/มืด",
+        "ตรวจ syntax: node -e \"for (const f of ['js/app.js','js/storage.js','js/pwa.js','js/version.js','sw.js']) new (require('vm').Script)(require('fs').readFileSync(f,'utf8'))\""
+      ]
+    },
+    {
+      "id": "R8",
+      "title": "รูปแบบโค้ด",
+      "must": [
+        "JavaScript ES5 + IIFE ('use strict') ใช้ var/function ให้เข้ากับโค้ดเดิม",
+        "ข้อความบนหน้าจอและ notes เป็นภาษาไทย",
+        "UTF-8 ไม่มี BOM + LF (ยกเว้น *.bat, *.ps1 = CRLF; tools/update.ps1 = UTF-8 มี BOM)"
+      ]
+    },
+    {
+      "id": "R9",
+      "title": "รักษากฎให้ทันสมัย",
+      "must": "ถ้าเปลี่ยนโครงสร้างไฟล์ ขั้นตอน หรือกฎ ให้แก้ program-rules.json (เพิ่ม rules_version) และ ai-update-guide.json ใน commit เดียวกัน"
+    }
+  ],
+
+  "bypass": "git commit/push --no-verify ข้ามการตรวจในเครื่องได้ แต่ GitHub Actions ยังตรวจซ้ำและจะไม่ deploy ถ้าผิดกฎ R3 — AI ห้ามใช้ --no-verify เด็ดขาด"
+}

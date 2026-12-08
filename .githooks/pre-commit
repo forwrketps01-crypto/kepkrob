@@ -1,0 +1,3 @@
+#!/bin/sh
+# R1: ต้องอ่าน Repo ล่าสุดก่อน commit (ดู program-rules.json)
+exec sh "$(git rev-parse --show-toplevel)/tools/check-rules.sh" pre-commit

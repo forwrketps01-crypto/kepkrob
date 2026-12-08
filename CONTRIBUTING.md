@@ -21,9 +21,16 @@ git clone https://github.com/<ชื่อผู้ดูแล>/kepkrob.git
 เข้า https://github.com/forwrketps01-crypto/kepkrob → ปุ่ม **Watch** (มุมขวาบน) → **Custom** → ติ๊ก **Releases** → **Apply**
 ทุกครั้งที่มีเวอร์ชันใหม่ จะได้อีเมลพร้อมสรุปสิ่งที่แก้ (ระบบสร้าง Release ให้อัตโนมัติ) ดูย้อนหลังได้ที่หน้า Releases และ `CHANGELOG.md`
 
+## กฎการแก้ไข (บังคับใช้อัตโนมัติ)
+
+กฎทั้งหมดอยู่ใน `program-rules.json` ระบบจะตรวจให้เองเมื่อ commit / push และตรวจซ้ำบน GitHub:
+- **ต้องดึงของล่าสุดก่อน** — ถ้าเครื่องเก่ากว่า GitHub จะ commit ไม่ได้ (ใช้ `UPDATE.bat` เมนู 2)
+- **แก้โปรแกรมต้องออกเวอร์ชันใหม่** — ถ้าไม่เพิ่มเลขเวอร์ชัน / ไม่มี CHANGELOG / ไม่มี tag จะ push ไม่ได้ (ใช้ `UPDATE.bat` เมนู 3 ทำให้ครบ)
+- ถ้าเห็นข้อความ `[X] R…` ให้ทำตามที่ข้อความบอก
+
 ## ใช้ AI ช่วยแก้
 
-ให้ AI (Claude Code / Codex / Cursor ฯลฯ) อ่าน `ai-update-guide.json` ก่อนเริ่มงาน — `CLAUDE.md` และ `AGENTS.md` จะบอก AI ให้อ่านเอง ไฟล์นั้นบอกว่าต้องเช็คเวอร์ชันก่อนแก้, กติกาห้ามทำ, และส่งงานไปที่ไหน
+ใช้ AI ตัวไหนก็ได้ (Claude / ChatGPT Codex / Gemini / Copilot / Cursor) — ไฟล์ `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md` จะสั่งให้ AI อ่าน `program-rules.json` และ `ai-update-guide.json` เอง ถ้า AI ตัวไหนไม่อ่านเอง ให้บอกมันว่า "อ่าน program-rules.json ก่อน" ไฟล์นั้นบอกว่าต้องเช็คเวอร์ชันก่อนแก้, กติกาห้ามทำ, และส่งงานไปที่ไหน
 
 ## ทุกครั้งที่จะแก้โปรแกรม — ดับเบิลคลิก `UPDATE.bat`
 

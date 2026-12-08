@@ -1,0 +1,3 @@
+#!/bin/sh
+# R1/R2/R3: ห้ามทับงาน + แก้โปรแกรมต้องออกเวอร์ชัน (ดู program-rules.json)
+exec sh "$(git rev-parse --show-toplevel)/tools/check-rules.sh" pre-push "$@"

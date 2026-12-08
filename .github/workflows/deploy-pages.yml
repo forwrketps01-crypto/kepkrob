@@ -17,7 +17,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # ตรวจกฎใน program-rules.json ซ้ำบน GitHub (กันกรณีข้าม git hook ด้วย --no-verify)
+  # ไม่ผ่าน = ไม่ deploy เว็บ และไม่สร้าง Release
+  check-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: R2 - block force push
+        if: github.event_name == 'push' && github.event.forced
+        run: |
+          echo "[X] R2: มีการ force push เข้า main — ห้ามเขียนทับประวัติงานของคนอื่น (ดู program-rules.json)"
+          exit 1
+
+      - name: R3 - program change must ship a new version
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: sh tools/check-rules.sh ci "$BEFORE_SHA" "$GITHUB_SHA"
+
   deploy:
+    needs: check-rules
     runs-on: ubuntu-latest
     environment:
       name: github-pages

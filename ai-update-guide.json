@@ -1,6 +1,6 @@
 {
-  "$comment": "คู่มือสำหรับ AI (Claude Code / Codex / Cursor ฯลฯ) ที่จะแก้ไขโปรแกรม 'เก็บครบ' — อ่านไฟล์นี้ทั้งไฟล์ก่อนแก้โค้ดทุกครั้ง แล้วทำตาม before_update → while_editing → publish → verify_after_publish ตามลำดับ",
-  "guide_version": 1,
+  "$comment": "คู่มือขั้นตอนสำหรับ AI ทุกตัวที่จะแก้โปรแกรม 'เก็บครบ' — กฎที่ต้องทำตามอยู่ใน program-rules.json (อ่านก่อนไฟล์นี้) · ไฟล์นี้บอกขั้นตอนและคำสั่ง: before_update → while_editing → publish → verify_after_publish",
+  "guide_version": 2,
   "project": {
     "name": "เก็บครบ (KepKrob)",
     "description": "โปรแกรมเช็คลิสต์คนจ่ายเงิน หารค่าใช้จ่าย สร้าง QR พร้อมเพย์ เก็บสลิป — เว็บ static (HTML/CSS/JS ล้วน) ไม่มี build step ไม่มีเซิร์ฟเวอร์ ข้อมูลผู้ใช้อยู่ในเบราว์เซอร์ของเครื่องผู้ใช้",
@@ -36,6 +36,11 @@
   "before_update": {
     "$comment": "ต้องทำครบทุกข้อก่อนเริ่มแก้ไฟล์ — ห้ามข้าม",
     "steps": [
+      {
+        "step": 0,
+        "do": "อ่าน program-rules.json ทั้งไฟล์ และเปิดระบบตรวจกฎ (R0)",
+        "command": "git config core.hooksPath .githooks"
+      },
       {
         "step": 1,
         "do": "ตรวจว่าอยู่ใน git repo ที่ถูกต้อง",
@@ -103,40 +108,16 @@
     "UPDATE.bat / tools/update.ps1": "เมนูสำหรับคน (มี Read-Host ให้กรอก) — AI ที่รันแบบไม่โต้ตอบให้ใช้คำสั่งใน publish.commands แทน",
     "OPEN-KEPKROB.bat": "git pull --ff-only (ถ้ามี git และเป็น repo) แล้วเปิด index.html จากโฟลเดอร์ในเครื่อง",
     "CONTRIBUTING.md / DEPLOY.md": "คู่มือภาษาไทยสำหรับคน — ถ้าเปลี่ยนขั้นตอน ให้แก้คู่มือให้ตรงด้วย",
-    ".github/workflows/deploy-pages.yml": "deploy GitHub Pages: คัดลอกไฟล์ที่ระบุเข้า _site, สร้าง version.json, ตั้ง CACHE_VERSION, สร้าง GitHub Release แจ้งทุกคนเมื่อเวอร์ชันใหม่",
+    ".github/workflows/deploy-pages.yml": "deploy GitHub Pages: คัดลอกไฟล์ที่ระบุเข้า _site, สร้าง version.json, ตั้ง CACHE_VERSION, สร้าง GitHub Release แจ้งทุกคนเมื่อเวอร์ชันใหม่ · งาน check-rules ตรวจกฎซ้ำก่อน deploy (ไม่ผ่าน = ไม่ deploy)",
     "ai-update-guide.json": "ไฟล์นี้ — คู่มือสำหรับ AI",
-    "CLAUDE.md / AGENTS.md": "ตัวชี้ให้ AI แต่ละเจ้าเปิดอ่านไฟล์นี้ก่อนทำงาน"
+    "program-rules.json": "กฎการแก้ไขโปรแกรม (R0–R9) + program_files_regex ที่สคริปต์ตรวจใช้",
+    "tools/check-rules.sh": "สคริปต์ตรวจกฎ (pre-commit / pre-push / ci) — อ่าน program_files_regex จาก program-rules.json",
+    ".githooks/": "git hook: pre-commit (R1 ต้องไม่เก่ากว่า GitHub) และ pre-push (R1/R2/R3)",
+    "CLAUDE.md / AGENTS.md / GEMINI.md / .github/copilot-instructions.md": "ตัวชี้ให้ AI แต่ละเจ้า (Claude / Codex, Cursor ฯลฯ / Gemini / Copilot) อ่าน program-rules.json และไฟล์นี้ก่อนทำงาน — เนื้อหาเหมือนกันทุกไฟล์"
   },
   "rules": {
-    "data_safety": [
-      "ห้ามเปลี่ยนชื่อ key ข้อมูลที่ผู้ใช้บันทึกไว้แล้ว: localStorage 'kepkrob_state_v1', IndexedDB 'kepkrob_slips_db' / object store 'slips' — เปลี่ยนแล้วข้อมูลเดิมของผู้ใช้จะหายไปจากหน้าจอ",
-      "ถ้าต้องเปลี่ยนโครงสร้างข้อมูล: เพิ่ม SCHEMA_VERSION ใน js/storage.js และเขียนโค้ดแปลงข้อมูลเก่า (migration) ให้อ่านข้อมูล schemaVersion เดิมได้เสมอ และต้องถามผู้ใช้ก่อน",
-      "ไฟล์สำรอง JSON ที่ผู้ใช้ส่งออกไว้จากเวอร์ชันเก่า ต้องยังนำเข้าได้",
-      "ห้ามเพิ่มโค้ดที่ส่งข้อมูลผู้ใช้ออกไปนอกเครื่อง (ไม่มีเซิร์ฟเวอร์ โดยออกแบบ)"
-    ],
-    "security": [
-      "ข้อความจากผู้ใช้ที่ใส่ลง innerHTML ต้องผ่าน Store.escapeHtml() ทุกครั้ง หรือใช้ textContent",
-      "ห้ามใช้ inline <script> / onclick= / eval / new Function — CSP (script-src 'self') จะบล็อก",
-      "ถ้าต้องโหลดของจากโดเมนอื่น ต้องเพิ่มโดเมนใน CSP ของ index.html และถามผู้ใช้ก่อน",
-      "ห้าม commit secrets / token / รหัสผ่าน / ข้อมูลส่วนตัวของผู้ใช้",
-      "CSP connect-src อนุญาต api.github.com และ raw.githubusercontent.com ไว้สำหรับเช็คเวอร์ชันเท่านั้น — ห้ามใช้ส่งข้อมูลผู้ใช้"
-    ],
-    "pwa_and_deploy": [
-      "เพิ่มไฟล์ JS/CSS/รูปใหม่ที่แอปใช้ → เพิ่มใน APP_SHELL ของ sw.js และ (ถ้าอยู่นอก js/ หรือ icons/) เพิ่มในบรรทัด cp ของ .github/workflows/deploy-pages.yml",
-      "เพิ่ม <script> ใหม่ → ใช้ <script defer src='...'> ใน index.html และคงลำดับ: qrcode → promptpay → storage → app → version → pwa",
-      "ห้ามแก้ CACHE_VERSION ใน sw.js เอง (workflow ตั้งให้) · ห้าม commit version.json",
-      "ไม่มี build step / npm — ห้ามเพิ่ม bundler หรือ dependency โดยไม่ถามผู้ใช้"
-    ],
-    "code_style": [
-      "JavaScript แบบ ES5 + IIFE ('use strict') ให้เข้ากับโค้ดเดิม ใช้ var/function",
-      "ข้อความบนหน้าจอเป็นภาษาไทย",
-      "ไฟล์ข้อความเป็น UTF-8 ไม่มี BOM, ขึ้นบรรทัดแบบ LF (ยกเว้น *.bat และ *.ps1 = CRLF; tools/update.ps1 ต้องเป็น UTF-8 มี BOM)"
-    ],
-    "git": [
-      "ห้าม git push --force, ห้ามแก้ประวัติที่ push แล้ว (rebase/amend commit ที่อยู่บน origin), ห้ามลบ tag",
-      "ห้ามลบ repo, เปลี่ยน visibility, ปิด GitHub Pages หรือแก้ Settings ของ repo โดยไม่ได้รับคำสั่งชัดเจนจากผู้ใช้",
-      "commit เฉพาะไฟล์ที่เกี่ยวกับงานนี้"
-    ]
+    "$comment": "กฎทั้งหมดย้ายไปที่ program-rules.json (R0–R9) ซึ่งถูกตรวจจริงโดย tools/check-rules.sh ผ่าน .githooks (pre-commit, pre-push) และงาน check-rules ใน GitHub Actions",
+    "file": "program-rules.json"
   },
   "while_editing": {
     "test_locally": {
@@ -172,7 +153,8 @@
       "git push origin HEAD:main --follow-tags"
     ],
     "on_push_rejected": "มีคนส่งขึ้นไปก่อน → git pull --rebase origin main แล้วตรวจว่าเลขเวอร์ชันยังมากกว่าของ origin/main (ถ้าไม่ ให้เพิ่มเลขใหม่ + ย้าย tag ในเครื่อง) แล้ว push ใหม่",
-    "on_permission_denied": "บัญชีที่ล็อกอินไม่มีสิทธิ์ → หยุดและแจ้งผู้ใช้ให้ขอคำเชิญ Collaborator จากเจ้าของ repo"
+    "on_permission_denied": "บัญชีที่ล็อกอินไม่มีสิทธิ์ → หยุดและแจ้งผู้ใช้ให้ขอคำเชิญ Collaborator จากเจ้าของ repo",
+    "on_hook_blocked": "ถ้า commit/push ถูกบล็อกพร้อมข้อความ [X] Rn: ให้แก้ตามที่ข้อความบอก ห้ามใช้ --no-verify"
   },
   "verify_after_publish": {
     "steps": [

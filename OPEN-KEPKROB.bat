@@ -13,6 +13,9 @@ if not exist "%~dp0.git" goto open
 where git >nul 2>&1
 if errorlevel 1 goto open
 
+rem R0: enable rule checks from program-rules.json
+git config core.hooksPath .githooks
+
 echo Checking for a new version on GitHub...
 git pull --ff-only
 if errorlevel 1 (
